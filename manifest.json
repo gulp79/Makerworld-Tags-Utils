@@ -25,9 +25,9 @@
    "name": "Makerworld Tags Utils",
    "permissions": [  ],
    "short_name": "Makerworld Tags Utils",
-   "version": "1.0.0",
+   "version": "1.0.1",
    "web_accessible_resources": [ {
       "matches": [ "https://makerworld.com/*" ],
-      "resources": [ "mw_injected.js", "index.html", "swal.js", "mw_injected.css" ]
+      "resources": [ "mw_injected.js", "index.html", "swal.js", "mw_injected.css", "chart.js" ]
    } ]
 }

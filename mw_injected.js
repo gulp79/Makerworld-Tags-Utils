@@ -1007,12 +1007,18 @@ function attachPointsChart() {
         function loadChartLib() {
             return new Promise((resolve, reject) => {
                 if (window.Chart) return resolve();
-                const s = document.createElement('script');
-                s.src = 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
-                s.async = true;
-                s.onload = () => resolve();
-                s.onerror = () => reject(new Error('Failed to load Chart.js'));
-                document.head.appendChild(s);
+                let attempts = 0;
+                const checkInterval = setInterval(() => {
+                    attempts++;
+                    if (window.Chart) {
+                        clearInterval(checkInterval);
+                        return resolve();
+                    }
+                    if (attempts > 50) {
+                        clearInterval(checkInterval);
+                        reject(new Error('Local Chart.js not loaded'));
+                    }
+                }, 100);
             });
         }
 
@@ -1642,16 +1648,47 @@ function attachPointsChart() {
                 // Giftcard indicator - fetch and display how many giftcards can be purchased
                 renderGiftcardsIndicator();
 
-                // Realtime updater (5s) — automatic (no toggle)
+                // Realtime updater — safe rate-limited polling (every 60s, pauses when tab is hidden or backed off)
                 (function setupRealtime() {
                     try {
+                        if (typeof window.__mw_stop_realtime === 'function') {
+                            try { window.__mw_stop_realtime(); } catch (e) {}
+                        }
+
                         let intervalId = null;
-                        const updateIntervalMs = 5000;
+                        const updateIntervalMs = 60000; // 60 seconds interval (safe for long-running tabs)
+                        let backoffUntil = 0;
 
                         async function fetchAndUpdate() {
                             try {
+                                // 1. Don't poll if page is hidden (user switched tabs or minimized window)
+                                if (document.hidden || document.visibilityState === 'hidden') {
+                                    return;
+                                }
+
+                                // 2. Don't poll if we're not on the points page anymore
+                                if (!location.href.includes('/en/points')) {
+                                    stopRealtime();
+                                    return;
+                                }
+
+                                // 3. Don't poll if backoff is active (e.g. after a 429 or server error)
+                                if (Date.now() < backoffUntil) {
+                                    return;
+                                }
+
                                 const r = await fetch('https://makerworld.com/api/v1/point-service/point-bill/my?filter=all&limit=10000');
-                                if (!r.ok) return;
+                                if (r.status === 429) {
+                                    console.warn('[Makerworld Tags Utils] Rate limit reached (429). Pausing background updates for 5 minutes.');
+                                    backoffUntil = Date.now() + (5 * 60 * 1000);
+                                    return;
+                                }
+                                if (!r.ok) {
+                                    if (r.status >= 500) {
+                                        backoffUntil = Date.now() + (2 * 60 * 1000);
+                                    }
+                                    return;
+                                }
                                 const j = await r.json();
                                 const hits2 = Array.isArray(j.hits) ? j.hits.slice() : [];
                                 if (!hits2.length) return;
@@ -1794,8 +1831,23 @@ function attachPointsChart() {
                         function startRealtime() { if (intervalId) return; intervalId = setInterval(fetchAndUpdate, updateIntervalMs); }
                         function stopRealtime() { if (!intervalId) return; clearInterval(intervalId); intervalId = null; }
 
-                        // start automatic updates (every 5s)
+                        window.__mw_stop_realtime = stopRealtime;
+                        window.__mw_trigger_realtime_update = fetchAndUpdate;
+
+                        // start automatic updates (every 60s, pauses when page is hidden)
                         try { startRealtime(); } catch (e) { console.warn('startRealtime failed', e); }
+
+                        // Listen for tab visibility changes: update when tab becomes active again
+                        if (!window.__mw_visibility_listener_attached) {
+                            window.__mw_visibility_listener_attached = true;
+                            document.addEventListener('visibilitychange', () => {
+                                if (document.visibilityState === 'visible' && location.href.includes('/en/points')) {
+                                    if (typeof window.__mw_trigger_realtime_update === 'function') {
+                                        window.__mw_trigger_realtime_update();
+                                    }
+                                }
+                            });
+                        }
                     } catch (e) { }
                 })();
 
@@ -2144,6 +2196,9 @@ function attachProfileCounts() {
     function removeChartIfNeeded() {
         const isPoints = location.href.includes('/en/points');
         if (!isPoints) {
+            if (typeof window.__mw_stop_realtime === 'function') {
+                try { window.__mw_stop_realtime(); } catch (e) {}
+            }
             const container = document.getElementById('mw-points-chart-container');
             if (container) {
                 try {

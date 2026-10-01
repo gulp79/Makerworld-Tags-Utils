@@ -43,10 +43,11 @@
             anchor2.insertAdjacentElement("beforeend", buttonInserisciTags);
         }
         
+        var chart = BuildScriptTag(chrome.runtime.getURL("chart.js"));
         var script = BuildScriptTag(chrome.runtime.getURL("mw_injected.js"));
         var swal = BuildScriptTag(chrome.runtime.getURL("swal.js"));
         
-        InjectSource([script, swal]);
+        InjectSource([chart, swal, script]);
     }
 
     function injectButtons() {

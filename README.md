@@ -10,6 +10,7 @@
 ## ✨ Features
 
 ### 🏷️ Tag Management
+
 - **Retrieve Tags**: Copy existing model tags to your clipboard in a single click (as a JSON array).
 - **Batch Tag Insertion**: Rapidly insert tags into model upload or edit forms.
 - **Top Tags Suggestions**: Fetch and suggest top trending tags directly from the MakerWorld Creator Center.
@@ -17,6 +18,7 @@
 - **One-Click Tag Clear**: Easily remove all existing tags with a single button click when restructuring model metadata.
 
 ### 📊 Creator Analytics & Points Dashboard
+
 - **Points History Chart**: Interactive visual breakdown of points accrued over time using Chart.js.
 - **Recent Activity Tracking**: Prominent display of recent points transactions and activity details.
 - **Performance Overview**: Per-model metrics breakdown including downloads, prints, and points earned.
@@ -24,6 +26,7 @@
 - **Market Detection**: Region detection and gift card status visibility.
 
 ### 🌓 Seamless Theming
+
 - Automatically syncs with MakerWorld's native theme (Light Mode and Dark Mode).
 
 ---
@@ -33,23 +36,29 @@
 Since this is an open-source extension, you can install it directly in developer mode on any Chromium-based browser (Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, etc.):
 
 1. **Clone or Download the Repository**:
+
    ```bash
    git clone https://github.com/<your-username>/MakerworldTagsUtils.git
    ```
+
    *(Or download and extract the ZIP file to a folder on your computer)*
 
 2. **Open Extensions Management**:
+
    - In Chrome / Brave: navigate to `chrome://extensions/`
    - In Edge: navigate to `edge://extensions/`
 
 3. **Enable Developer Mode**:
+
    - Toggle the **Developer mode** switch (usually found in the top-right corner).
 
 4. **Load Unpacked Extension**:
+
    - Click the **Load unpacked** button.
    - Select the directory containing `manifest.json`.
 
 5. **Start Using**:
+
    - Navigate to [MakerWorld](https://makerworld.com) and explore the tag utilities on model pages and the creator analytics on your points dashboard.
 
 ---
@@ -64,6 +73,7 @@ Since this is an open-source extension, you can install it directly in developer
 ├── mw_injected.js      # Main logic: tags, charts, modals, and data processing
 ├── mw_injected.css     # Styling for injected components (Light & Dark themes)
 ├── swal.js             # SweetAlert dialog library
+├── chart.js            # Chart.js library (bundled locally, no CDN dependency)
 ├── logo.png            # Extension icon (256x256)
 ├── .gitignore          # Git ignore rules
 ├── LICENSE             # MIT License
