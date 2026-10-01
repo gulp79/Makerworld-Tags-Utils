@@ -44,7 +44,7 @@ jobs:
             swal.js
 
       - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ steps.vars.outputs.zip_name }}
           name: Release ${{ steps.vars.outputs.version }}
