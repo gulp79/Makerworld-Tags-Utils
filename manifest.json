@@ -1,0 +1,33 @@
+{
+   "action": {
+      "default_title": "Makerworld Tags Utils",
+      "default_icon": "logo.png"
+   },
+   "background": {
+      "service_worker": "background.js"
+   },
+   "content_scripts": [ {
+      "all_frames": false,
+      "css": [ "mw_injected.css" ],
+      "js": [ "mw_inject.js" ],
+      "matches": [ "https://makerworld.com/*" ],
+      "run_at": "document_end"
+   } ],
+   "description": "Makerworld Tags Utils",
+   "externally_connectable": {
+      "matches": [ "https://makerworld.com/*" ]
+   },
+   "icons": {
+      "128": "logo.png",
+      "256": "logo.png"
+   },
+   "manifest_version": 3,
+   "name": "Makerworld Tags Utils",
+   "permissions": [  ],
+   "short_name": "Makerworld Tags Utils",
+   "version": "1.0.0",
+   "web_accessible_resources": [ {
+      "matches": [ "https://makerworld.com/*" ],
+      "resources": [ "mw_injected.js", "index.html", "swal.js", "mw_injected.css" ]
+   } ]
+}

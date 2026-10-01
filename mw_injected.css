@@ -1,0 +1,396 @@
+/* ==========================================================================
+   Makerworld Tags Utils - Theme Support (Light & Dark)
+   ========================================================================== */
+
+/* Baseline / Light mode styling for SweetAlert inputs & elements:
+   Explicitly specify text and background colors to prevent dark site styles
+   from leaking white text onto white input backgrounds */
+.swal-content__input,
+.swal-modal input,
+.swal-modal select,
+.swal-modal textarea {
+    background-color: #ffffff !important;
+    color: #1a1a1a !important;
+    border: 1px solid #d0d7de !important;
+    border-radius: 4px !important;
+    box-sizing: border-box !important;
+}
+
+.swal-content__input::placeholder,
+.swal-modal input::placeholder {
+    color: #8c959f !important;
+}
+
+.mw-modal-label,
+.swal-modal label {
+    color: #555555;
+    font-size: 13px;
+}
+
+/* Top Searches container and buttons */
+#mw-top-tags {
+    margin-top: 8px;
+    font-size: 13px;
+    color: #333333;
+}
+
+.mw-top-tag-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    border-radius: 6px;
+    cursor: pointer;
+    border: 1px solid #d0d7de;
+    background: #ffffff;
+    color: #24292f !important;
+    transition: all 0.15s ease;
+    font-weight: 500;
+}
+
+.mw-top-tag-btn:hover {
+    background: #f3f4f6;
+    border-color: #bbbbbb;
+}
+
+.mw-bmac-text {
+    color: #555555;
+}
+
+#mw-profile-counts {
+    color: #333333;
+}
+
+/* ==========================================================================
+   Dark Mode Overrides
+   Matches html.dark, body.dark, data-theme="dark", .mw-dark-theme, or .mw-dark-modal
+   ========================================================================== */
+
+/* Ensure overlay and modal are always visible and on top when shown */
+.swal-overlay {
+    z-index: 999999 !important;
+}
+
+.swal-overlay--show-modal {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+.swal-modal {
+    z-index: 1000000 !important;
+    font-size: 14px !important;
+}
+
+.swal-overlay--show-modal .swal-modal {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+}
+
+/* SweetAlert Modal in Dark Mode */
+.mw-dark-theme .swal-modal,
+html.dark .swal-modal,
+body.dark .swal-modal,
+html[data-theme="dark"] .swal-modal,
+body[data-theme="dark"] .swal-modal,
+html.dark-theme .swal-modal,
+body.dark-theme .swal-modal,
+html[data-color-mode="dark"] .swal-modal,
+body[data-color-mode="dark"] .swal-modal,
+.swal-modal.mw-dark-modal {
+    background-color: #2b2d31 !important;
+    color: #f2f3f5 !important;
+    border: 1px solid #585b65 !important;
+    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.9) !important;
+}
+
+.mw-dark-theme .swal-title,
+html.dark .swal-title,
+body.dark .swal-title,
+html[data-theme="dark"] .swal-title,
+body[data-theme="dark"] .swal-title,
+html.dark-theme .swal-title,
+body.dark-theme .swal-title,
+.swal-modal.mw-dark-modal .swal-title {
+    color: #ffffff !important;
+}
+
+.mw-dark-theme .swal-text,
+html.dark .swal-text,
+body.dark .swal-text,
+html[data-theme="dark"] .swal-text,
+body[data-theme="dark"] .swal-text,
+html.dark-theme .swal-text,
+body.dark-theme .swal-text,
+.swal-modal.mw-dark-modal .swal-text {
+    color: #c4c7cf !important;
+}
+
+.mw-dark-theme .swal-content,
+html.dark .swal-content,
+body.dark .swal-content,
+html[data-theme="dark"] .swal-content,
+body[data-theme="dark"] .swal-content,
+.swal-modal.mw-dark-modal .swal-content,
+.mw-dark-theme .swal-confirm-tags-list,
+html.dark .swal-confirm-tags-list,
+body.dark .swal-confirm-tags-list,
+.swal-modal.mw-dark-modal .swal-confirm-tags-list {
+    color: #e0e2e8 !important;
+}
+
+.mw-dark-theme .mw-modal-label,
+html.dark .mw-modal-label,
+body.dark .mw-modal-label,
+html[data-theme="dark"] .mw-modal-label,
+body[data-theme="dark"] .mw-modal-label,
+.swal-modal.mw-dark-modal .mw-modal-label,
+.mw-dark-theme .swal-modal label,
+html.dark .swal-modal label,
+body.dark .swal-modal label,
+.swal-modal.mw-dark-modal label {
+    color: #b0b3b8 !important;
+}
+
+/* Modal inputs and select dropdowns in Dark Mode */
+.mw-dark-theme .swal-content__input,
+html.dark .swal-content__input,
+body.dark .swal-content__input,
+html[data-theme="dark"] .swal-content__input,
+body[data-theme="dark"] .swal-content__input,
+html.dark-theme .swal-content__input,
+body.dark-theme .swal-content__input,
+.swal-modal.mw-dark-modal .swal-content__input,
+.mw-dark-theme .swal-modal input,
+html.dark .swal-modal input,
+body.dark .swal-modal input,
+html[data-theme="dark"] .swal-modal input,
+body[data-theme="dark"] .swal-modal input,
+.swal-modal.mw-dark-modal input,
+.mw-dark-theme .swal-modal select,
+html.dark .swal-modal select,
+body.dark .swal-modal select,
+html[data-theme="dark"] .swal-modal select,
+body[data-theme="dark"] .swal-modal select,
+.swal-modal.mw-dark-modal select {
+    background-color: #18191c !important;
+    color: #ffffff !important;
+    border: 1px solid #3e4046 !important;
+}
+
+.mw-dark-theme .swal-content__input:focus,
+html.dark .swal-content__input:focus,
+body.dark .swal-content__input:focus,
+html[data-theme="dark"] .swal-content__input:focus,
+body[data-theme="dark"] .swal-content__input:focus,
+.swal-modal.mw-dark-modal .swal-content__input:focus,
+.swal-modal.mw-dark-modal input:focus,
+.swal-modal.mw-dark-modal select:focus {
+    border-color: #00ae42 !important;
+}
+
+.mw-dark-theme .swal-content__input::placeholder,
+html.dark .swal-content__input::placeholder,
+body.dark .swal-content__input::placeholder,
+html[data-theme="dark"] .swal-content__input::placeholder,
+body[data-theme="dark"] .swal-content__input::placeholder,
+.swal-modal.mw-dark-modal input::placeholder {
+    color: #737780 !important;
+}
+
+.mw-dark-theme .swal-modal select option,
+html.dark .swal-modal select option,
+body.dark .swal-modal select option,
+html[data-theme="dark"] .swal-modal select option,
+body[data-theme="dark"] .swal-modal select option,
+.swal-modal.mw-dark-modal select option {
+    background-color: #18191c !important;
+    color: #ffffff !important;
+}
+
+/* Modal buttons in Dark Mode */
+.mw-dark-theme .swal-button--cancel,
+html.dark .swal-button--cancel,
+body.dark .swal-button--cancel,
+html[data-theme="dark"] .swal-button--cancel,
+body[data-theme="dark"] .swal-button--cancel,
+.swal-modal.mw-dark-modal .swal-button--cancel {
+    background-color: #35373e !important;
+    color: #e0e2e8 !important;
+    border: 1px solid #4a4d56 !important;
+}
+
+.mw-dark-theme .swal-button--cancel:hover,
+html.dark .swal-button--cancel:hover,
+body.dark .swal-button--cancel:hover,
+html[data-theme="dark"] .swal-button--cancel:hover,
+body[data-theme="dark"] .swal-button--cancel:hover,
+.swal-modal.mw-dark-modal .swal-button--cancel:hover {
+    background-color: #42454d !important;
+}
+
+.mw-dark-theme .swal-button--confirm,
+html.dark .swal-button--confirm,
+body.dark .swal-button--confirm,
+html[data-theme="dark"] .swal-button--confirm,
+body[data-theme="dark"] .swal-button--confirm,
+.swal-modal.mw-dark-modal .swal-button--confirm {
+    background-color: #00ae42 !important;
+    color: #ffffff !important;
+}
+
+.mw-dark-theme .swal-button--confirm:hover,
+html.dark .swal-button--confirm:hover,
+body.dark .swal-button--confirm:hover,
+html[data-theme="dark"] .swal-button--confirm:hover,
+body[data-theme="dark"] .swal-button--confirm:hover,
+.swal-modal.mw-dark-modal .swal-button--confirm:hover {
+    background-color: #009639 !important;
+}
+
+/* Fix SweetAlert success animation white background in dark mode */
+.mw-dark-theme .swal-icon--success:after,
+.mw-dark-theme .swal-icon--success:before,
+.mw-dark-theme .swal-icon--success__hide-corners,
+html.dark .swal-icon--success:after,
+html.dark .swal-icon--success:before,
+html.dark .swal-icon--success__hide-corners,
+body.dark .swal-icon--success:after,
+body.dark .swal-icon--success:before,
+body.dark .swal-icon--success__hide-corners,
+html[data-theme="dark"] .swal-icon--success:after,
+html[data-theme="dark"] .swal-icon--success:before,
+html[data-theme="dark"] .swal-icon--success__hide-corners,
+body[data-theme="dark"] .swal-icon--success:after,
+body[data-theme="dark"] .swal-icon--success:before,
+body[data-theme="dark"] .swal-icon--success__hide-corners,
+.swal-modal.mw-dark-modal .swal-icon--success:after,
+.swal-modal.mw-dark-modal .swal-icon--success:before,
+.swal-modal.mw-dark-modal .swal-icon--success__hide-corners {
+    background: #2b2d31 !important;
+}
+
+/* Top Searches in Dark Mode */
+.mw-dark-theme #mw-top-tags,
+html.dark #mw-top-tags,
+body.dark #mw-top-tags,
+html[data-theme="dark"] #mw-top-tags,
+body[data-theme="dark"] #mw-top-tags,
+html.dark-theme #mw-top-tags,
+body.dark-theme #mw-top-tags {
+    color: #e4e6eb !important;
+}
+
+.mw-dark-theme .mw-top-tag-btn,
+html.dark .mw-top-tag-btn,
+body.dark .mw-top-tag-btn,
+html[data-theme="dark"] .mw-top-tag-btn,
+body[data-theme="dark"] .mw-top-tag-btn,
+html.dark-theme .mw-top-tag-btn,
+body.dark-theme .mw-top-tag-btn {
+    background: #2b2d31 !important;
+    color: #f0f0f0 !important;
+    border: 1px solid #44474f !important;
+}
+
+.mw-dark-theme .mw-top-tag-btn:hover,
+html.dark .mw-top-tag-btn:hover,
+body.dark .mw-top-tag-btn:hover,
+html[data-theme="dark"] .mw-top-tag-btn:hover,
+body[data-theme="dark"] .mw-top-tag-btn:hover,
+html.dark-theme .mw-top-tag-btn:hover,
+body.dark-theme .mw-top-tag-btn:hover {
+    background: #383c44 !important;
+    border-color: #5a5f6b !important;
+}
+
+/* Profile counts in Dark Mode */
+.mw-dark-theme #mw-profile-counts,
+html.dark #mw-profile-counts,
+body.dark #mw-profile-counts,
+html[data-theme="dark"] #mw-profile-counts,
+body[data-theme="dark"] #mw-profile-counts {
+    color: #e4e6eb !important;
+}
+
+/* Points Chart and Models Panels in Dark Mode */
+.mw-dark-theme #mw-points-chart-container,
+html.dark #mw-points-chart-container,
+body.dark #mw-points-chart-container,
+html[data-theme="dark"] #mw-points-chart-container,
+body[data-theme="dark"] #mw-points-chart-container {
+    background: #1e1e24 !important;
+    border: 1px solid #333640 !important;
+    color: #e4e6eb !important;
+}
+
+.mw-dark-theme #mw-points-last-info,
+html.dark #mw-points-last-info,
+body.dark #mw-points-last-info,
+html[data-theme="dark"] #mw-points-last-info,
+body[data-theme="dark"] #mw-points-last-info {
+    background: linear-gradient(90deg, #1f2a38, #1a2332) !important;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3) !important;
+}
+
+.mw-dark-theme #mw-points-last-desc,
+html.dark #mw-points-last-desc,
+body.dark #mw-points-last-desc,
+html[data-theme="dark"] #mw-points-last-desc,
+body[data-theme="dark"] #mw-points-last-desc,
+.mw-dark-theme #mw-points-last-small,
+html.dark #mw-points-last-small,
+body.dark #mw-points-last-small,
+html[data-theme="dark"] #mw-points-last-small,
+body[data-theme="dark"] #mw-points-last-small {
+    color: #a0a6b5 !important;
+}
+
+.mw-dark-theme #mw-points-details,
+html.dark #mw-points-details,
+body.dark #mw-points-details,
+html[data-theme="dark"] #mw-points-details,
+body[data-theme="dark"] #mw-points-details {
+    color: #d1d5db !important;
+}
+
+.mw-dark-theme #mw-points-footer,
+html.dark #mw-points-footer,
+body.dark #mw-points-footer,
+html[data-theme="dark"] #mw-points-footer,
+body[data-theme="dark"] #mw-points-footer {
+    color: #8c93a0 !important;
+}
+
+.mw-dark-theme #mw-model-select,
+html.dark #mw-model-select,
+body.dark #mw-model-select,
+html[data-theme="dark"] #mw-model-select,
+body[data-theme="dark"] #mw-model-select,
+.mw-dark-theme #mw-model-metric-select,
+html.dark #mw-model-metric-select,
+body.dark #mw-model-metric-select,
+html[data-theme="dark"] #mw-model-metric-select,
+body[data-theme="dark"] #mw-model-metric-select,
+.mw-dark-theme #mw-model-start-date,
+html.dark #mw-model-start-date,
+body.dark #mw-model-start-date,
+html[data-theme="dark"] #mw-model-start-date,
+body[data-theme="dark"] #mw-model-start-date,
+.mw-dark-theme #mw-global-start-date,
+html.dark #mw-global-start-date,
+body.dark #mw-global-start-date,
+.mw-dark-theme #mw-global-metric-select,
+html.dark #mw-global-metric-select,
+body.dark #mw-global-metric-select {
+    background-color: #262930 !important;
+    color: #ffffff !important;
+    border: 1px solid #434752 !important;
+}
+
+.mw-dark-theme #mw-points-details-toggle,
+html.dark #mw-points-details-toggle,
+body.dark #mw-points-details-toggle {
+    background: #2b2e36 !important;
+    color: #e0e0e0 !important;
+    border: 1px solid #444854 !important;
+}
