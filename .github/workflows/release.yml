@@ -1,0 +1,54 @@
+name: Package and Release Extension
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Package and Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine Version
+        id: vars
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            VERSION="${GITHUB_REF#refs/tags/}"
+          else
+            MANIFEST_VER=$(python3 -c "import json; print(json.load(open('manifest.json'))['version'])")
+            VERSION="v${MANIFEST_VER}"
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=makerworld-tags-utils-${VERSION}.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Build Extension ZIP Package
+        run: |
+          zip -r "${{ steps.vars.outputs.zip_name }}" \
+            manifest.json \
+            background.js \
+            chart.js \
+            index.html \
+            logo.png \
+            mw_inject.js \
+            mw_injected.css \
+            mw_injected.js \
+            swal.js
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: ${{ steps.vars.outputs.zip_name }}
+          name: Release ${{ steps.vars.outputs.version }}
+          tag_name: ${{ steps.vars.outputs.version }}
+          generate_release_notes: true
+          draft: false
+          prerelease: false
