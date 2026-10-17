@@ -1,103 +1,113 @@
+/**
+ * MakerWorld Tags Utils - Content Script (Isolated World)
+ * 
+ * Bridges the Chrome Extension sandbox and the main page DOM:
+ * 1. Injects scripts (chart.js, swal.js, mw_injected.js) into the main execution context.
+ * 2. Injects UI buttons (Retrieve tags, Insert tags) into model creation/edit pages.
+ * 3. Observes DOM mutations to handle Single Page Application (SPA) re-renders.
+ */
 (function () {
+    'use strict';
+
     let cachedHtml = null;
+    let isFetchingHtml = false;
 
-    function InjectSource(sources) {
-        var injected = Array.from(window.document.scripts).find(function (elem) { 
-            return elem.src && elem.src.indexOf("mw_injected.js") > -1;
+    /**
+     * Injects <script> tags into the page's MAIN context so they have access
+     * to `window.__NEXT_DATA__` and can interact with the page's React runtime.
+     */
+    function injectScriptsIntoPage() {
+        const alreadyInjected = Array.from(document.scripts).some(s => s.src && s.src.includes('mw_injected.js'));
+        if (alreadyInjected) return;
+
+        const target = document.head || document.documentElement || document.body;
+        if (!target) return;
+
+        const scriptFiles = ['chart.js', 'swal.js', 'mw_injected.js'];
+        scriptFiles.forEach(file => {
+            const script = document.createElement('script');
+            script.type = 'text/javascript';
+            script.src = chrome.runtime.getURL(file);
+            script.async = false; // Preserve execution order: chart -> swal -> mw_injected
+            target.appendChild(script);
         });
-        
-        if (injected !== undefined) {
-            return;
-        }
-        
-        var body = window.top.document.querySelector('body[scroll=no]') || window.top.document.querySelector('body');
-        
-        if (body) {
-            sources.forEach(function (s) {
-                body.insertAdjacentElement("afterend", s);
-            });
-        }
     }
-    
-    function BuildScriptTag(source) {
-        var script = document.createElement("script");
-        script.setAttribute('type', 'text/javascript');
-        script.setAttribute('src', source);
-        return script;
-    }
-    
-    function applyHtml(html) {
-        var tempDiv = document.createElement("div");
+
+    /**
+     * Mounts the buttons parsed from index.html into the MakerWorld DOM.
+     */
+    function mountButtonsFromHtml(html) {
+        const tempDiv = document.createElement('div');
         tempDiv.innerHTML = html;
-        
-        var buttonRecuperaTags = tempDiv.querySelector("#recuperaTags");
-        var buttonInserisciTags = tempDiv.querySelector("#inserisciTags");
 
-        var anchor1 = document.querySelector('[class ^= "tab-anchor"]');
-        if (anchor1 && buttonRecuperaTags && !anchor1.querySelector("#recuperaTags")) {
-            anchor1.insertAdjacentElement("beforeend", buttonRecuperaTags);
+        const btnRetrieve = tempDiv.querySelector('#recuperaTags');
+        const btnInsert = tempDiv.querySelector('#inserisciTags');
+
+        const anchorRetrieve = document.querySelector('[class*="tab-anchor"]');
+        if (anchorRetrieve && btnRetrieve && !anchorRetrieve.querySelector('#recuperaTags')) {
+            anchorRetrieve.appendChild(btnRetrieve);
         }
 
-        var anchor2 = document.querySelector('[class ^= "modelTags js-scroll-tags"]');
-        if (anchor2 && buttonInserisciTags && !anchor2.querySelector("#inserisciTags")) {
-            anchor2.insertAdjacentElement("beforeend", buttonInserisciTags);
+        const anchorInsert = document.querySelector('[class*="modelTags"][class*="js-scroll-tags"]');
+        if (anchorInsert && btnInsert && !anchorInsert.querySelector('#inserisciTags')) {
+            anchorInsert.appendChild(btnInsert);
         }
-        
-        var chart = BuildScriptTag(chrome.runtime.getURL("chart.js"));
-        var script = BuildScriptTag(chrome.runtime.getURL("mw_injected.js"));
-        var swal = BuildScriptTag(chrome.runtime.getURL("swal.js"));
-        
-        InjectSource([chart, swal, script]);
     }
 
-    function injectButtons() {
-        if (!chrome.runtime || !chrome.runtime.id) {
-            return;
-        }
+    /**
+     * Checks if buttons or scripts need to be injected into the DOM.
+     */
+    async function checkAndInject() {
+        if (!chrome?.runtime?.id) return;
 
-        var anchor1 = document.querySelector('[class ^= "tab-anchor"]');
-        var anchor2 = document.querySelector('[class ^= "modelTags js-scroll-tags"]');
-        
-        var needRecupera = anchor1 && !anchor1.querySelector("#recuperaTags");
-        var needInserisci = anchor2 && !anchor2.querySelector("#inserisciTags");
-        var needScripts = !Array.from(window.document.scripts).some(function (elem) {
-            return elem.src && elem.src.indexOf("mw_injected.js") > -1;
-        });
+        // 1. Ensure scripts are injected in the main world as early as possible
+        injectScriptsIntoPage();
 
-        if (!needRecupera && !needInserisci && !needScripts) {
-            return;
-        }
+        // 2. Check if tag action buttons are needed on the current view
+        const anchorRetrieve = document.querySelector('[class*="tab-anchor"]');
+        const anchorInsert = document.querySelector('[class*="modelTags"][class*="js-scroll-tags"]');
+
+        const needRetrieve = anchorRetrieve && !anchorRetrieve.querySelector('#recuperaTags');
+        const needInsert = anchorInsert && !anchorInsert.querySelector('#inserisciTags');
+
+        if (!needRetrieve && !needInsert) return;
 
         if (cachedHtml) {
-            applyHtml(cachedHtml);
+            mountButtonsFromHtml(cachedHtml);
             return;
         }
 
-        var form = chrome.runtime.getURL("index.html");
-        var xmlHttp = new XMLHttpRequest();
-        xmlHttp.open("GET", form, true);
-        xmlHttp.onreadystatechange = function () {
-            if (xmlHttp.readyState === XMLHttpRequest.DONE && xmlHttp.status === 200) {
-                cachedHtml = xmlHttp.responseText;
-                applyHtml(cachedHtml);
+        if (isFetchingHtml) return;
+        isFetchingHtml = true;
+
+        try {
+            const url = chrome.runtime.getURL('index.html');
+            const resp = await fetch(url);
+            if (resp.ok) {
+                cachedHtml = await resp.text();
+                mountButtonsFromHtml(cachedHtml);
             }
-        };
-        xmlHttp.send();
+        } catch (err) {
+            console.warn('[MakerWorld Tags Utils] Failed loading index.html:', err);
+        } finally {
+            isFetchingHtml = false;
+        }
     }
-    
-    // Esegui subito l'inject
-    injectButtons();    
-    
-    // Osserva i cambiamenti nel DOM per reiniettare i bottoni se necessario
+
+    // Initial injection check
+    checkAndInject();
+
+    // Re-check whenever the DOM mutates (SPA route changes, dynamic modals, tabs)
     if (window.__mw_inject_observer) {
         try { window.__mw_inject_observer.disconnect(); } catch (e) {}
     }
+
     window.__mw_inject_observer = new MutationObserver(() => {
-        injectButtons();
+        checkAndInject();
     });
-    
-    const injectTarget = document.body || document.documentElement;
-    if (injectTarget) {
-        window.__mw_inject_observer.observe(injectTarget, { childList: true, subtree: true });
+
+    const observerTarget = document.documentElement || document.body;
+    if (observerTarget) {
+        window.__mw_inject_observer.observe(observerTarget, { childList: true, subtree: true });
     }
 })();

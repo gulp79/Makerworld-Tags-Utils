@@ -1,136 +1,156 @@
-# MakerWorld Tags Utils — Guida Operativa per Agenti IA
+# MakerWorld Tags Utils — AI Agent & Developer Maintenance Guide
 
-Questo documento serve come guida di riferimento, architettura e troubleshooting per qualsiasi agente IA o sviluppatore chiamato a estendere, riparare o aggiornare l'estensione **MakerWorld Tags Utils**.
-
----
-
-## 1. Panoramica del Progetto
-
-L'estensione estende le funzionalità della piattaforma **MakerWorld** (sito web basato su **Next.js** SSR/SPA con componenti React e styling Material-UI / Tailwind).
-
-### Funzionalità Principali
-1. **Gestione Tag Modelli**:
-   - Copia rapida dei tag di un modello negli appunti (`#recuperaTags`).
-   - Inserimento rapido / filtrato per soglia di frequenza ricerche dei tag (`#inserisciTags`).
-   - Scorciatoie e pulizia rapida tag.
-2. **Statistiche & Grafico Punti (`/points`)**:
-   - Recupero storico transazioni punti tramite API MakerWorld.
-   - Grafico interattivo entrate giornaliere (Regolari / Esclusive) con Chart.js.
-   - Stime di guadagno in USD, riepilogo mensile, proiezioni e calcolo milestone.
-   - Indicatore gift card riscattabili con monitoraggio cambio valuta/mercato (MUI Select).
-   - Trend per singoli modelli e trend globale.
-3. **Contatori Profilo Utente (`/@username`)**:
-   - Inserimento dei conteggi precisi e non arrotondati di **Downloads** e **Prints** direttamente nella scheda utente sotto l'avatar/social.
+This document serves as the architectural reference, engineering guide, and troubleshooting handbook for AI agents and human developers maintaining, extending, or repairing the **MakerWorld Tags Utils** Chrome extension.
 
 ---
 
-## 2. Architettura & Flusso di Esecuzione
+## 1. Project Overview
+
+**MakerWorld Tags Utils** is a Manifest V3 browser extension designed for the **MakerWorld** 3D printing model repository (a **Next.js** SSR/SPA web platform utilizing React, Material-UI, and Tailwind CSS).
+
+### Core Features
+1. **Model Tag Management** (on model creation and edit pages):
+   - **Retrieve Tags** (`#recuperaTags`): Copies all current model tags to clipboard as a JSON array.
+   - **Insert Tags** (`#inserisciTags`): Ingests tags via text or JSON array with options for raw insertion or search-frequency threshold filtering.
+   - **Bulk Cleanup**: Quick "Remove all tags" action to rapidly clear assigned tags.
+   - **Top Searches**: Dynamic chips showing trending search terms fetched directly from the Creator Center.
+2. **Points History & Financial Projections (`/points`)**:
+   - Fetches historical points transactions using the MakerWorld Point Service API.
+   - Renders interactive daily earnings charts (Regular vs. Exclusive points) via Chart.js.
+   - Computes USD monetary equivalents, monthly breakdowns, run rates, and milestone goals.
+   - Interactive gift card redemption estimator with market currency selection (MUI Select integration).
+   - Per-model revenue breakdown and performance rankings.
+3. **Exact Profile Statistics (`/@username`)**:
+   - Extracts and displays precise, unrounded counts for **Followers**, **Downloads**, and **Prints** directly below the creator header and social links.
+   - Adds native tooltip hints revealing exact follower counts on native condensed badges (e.g. `3.1 k`).
+
+---
+
+## 2. Architecture & Execution Flow
+
+Chrome Extension Manifest V3 enforces strict content script isolation. To directly access page memory (such as Next.js hydration state), the extension employs a dual-context architecture:
 
 ```
 manifest.json (MV3)
   │
-  ├── Content Script: mw_inject.js (Isolato)
-  │     ├── Ascolta mutazioni DOM (MutationObserver)
-  │     ├── Inietta pulsanti nell'interfaccia (Recupera / Inserisci Tag)
-  │     └── Inietta gli script nel contesto MAIN (window globale del sito):
+  ├── Content Script: mw_inject.js (Isolated World)
+  │     ├── Listens to DOM changes via MutationObserver
+  │     ├── Injects tag action buttons into model pages
+  │     └── Injects library and core scripts into the MAIN world:
   │           ├── chart.js
   │           ├── swal.js (SweetAlert)
   │           └── mw_injected.js
   │
-  └── Injected Script: mw_injected.js (Contesto Main della Pagina)
-        ├── Accesso diretto a window.__NEXT_DATA__
-        ├── Rilevamento tema Dark/Light
-        ├── Gestione grafici Chart.js e pop-up
-        ├── Navigazione SPA (pushState/replaceState hooking)
-        └── Polling real-time e background update
+  └── Injected Script: mw_injected.js (Main World / Page Context)
+        ├── Direct zero-latency access to window.__NEXT_DATA__
+        ├── Automatic Dark / Light theme detection and synchronization
+        ├── Chart.js rendering and interactive modals
+        ├── Single Page Application (SPA) navigation tracking (history wrappers)
+        └── Real-time transaction polling and background synchronization
 ```
 
-### File Chiave
-- [`manifest.json`](file:///d:/Develop/Makerworld-Tags-Utils/manifest.json): Manifest Manifest V3. Definisce permessi e web-accessible resources.
-- [`mw_inject.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_inject.js): Script di bootstrap/bridge. Si occupa dell'iniezione dei pulsanti e del caricamento degli script pesanti nel contesto principale.
-- [`mw_injected.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js): **Core dell'estensione**. Logica applicativa, parsing dati Next.js, chiamate API, rendering grafici e manipolazione del DOM.
-- [`mw_injected.css`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.css): Styling dell'interfaccia aggiunta, inclusi override specifici per Dark Theme.
+### Key Files
+- [`manifest.json`](file:///d:/Develop/Makerworld-Tags-Utils/manifest.json): Extension configuration (Manifest V3, permissions, web accessible resources).
+- [`mw_inject.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_inject.js): Bootstrap script running in the isolated world. Handles DOM button mounting and scripts injection into the main world.
+- [`mw_injected.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js): **Core application engine**. Runs directly in the page's execution scope; handles Next.js state extraction, API requests, Chart.js instances, and DOM updates.
+- [`mw_injected.css`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.css): UI styles for injected elements and modals, including full Dark Mode overrides.
+- [`background.js`](file:///d:/Develop/Makerworld-Tags-Utils/background.js): Minimal Manifest V3 service worker.
 
 ---
 
-## 3. Best Practices e Regole d'Oro per gli Aggiornamenti
+## 3. Best Practices & Rules of Thumb for Upgrades
 
-Quando MakerWorld aggiorna il sito, si verificano tipicamente tre categorie di modifiche: cambi di localizzazione/URL, rotazione del `buildId` Next.js, e mutazioni delle classi CSS/DOM. Segui sempre queste linee guida:
+Whenever MakerWorld updates their platform, breaking changes typically fall into four categories: route localization shifts, Next.js `buildId` rotation, data schema modifications, and CSS/DOM restructuring. Always adhere to these principles:
 
-### 3.1. Indipendenza dalla Localizzazione e Lingua (i18n)
-MakerWorld supporta diverse lingue (`/en/`, `/it/`, `/de/`, `/fr/`, `/zh-CN/`, o rotte senza prefisso lingua).
-- **NON** hardcodare mai stringhe come `/en/points` o `/en/@`.
-- Usa sempre [`isPointsPage()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L68) per verificare se l'utente è sulla pagina dei punti (`location.pathname.includes('/points')`).
-- Usa [`getPageLocale()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L59) per rilevare la lingua corrente dell'URL.
-- Quando fai chiamate a `_next/data/${buildId}/${locale}/...`, predisponi **sempre un fallback** su `en` in caso di risposta non-200.
+### 3.1. Locale & Internationalization (i18n) Independence
+MakerWorld serves localized routes (`/en/`, `/it/`, `/de/`, `/fr/`, `/zh-CN/`, or root without prefix).
+- **NEVER** hardcode localized routes like `/en/points` or `/en/@`.
+- Use [`isPointsPage()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L70) (`location.pathname.toLowerCase().includes('/points')`) to verify points pages across all locales.
+- Use [`getPageLocale()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L60) to detect current URL language codes.
+- When querying `_next/data/${buildId}/${locale}/...`, **always provide an `en` fallback** if the localized request returns non-200.
 
-### 3.2. Estrazione Sicura del `buildId` Next.js
-Next.js assegna un hash univoco (`buildId`) ad ogni deploy di produzione.
-- **NON** affidarsi solo a regex superficiali su `/_next/static/...` poiché possono intercettare directory riservate come `chunks`, `css` o `media`.
-- Utilizza la funzione [`getBuildId()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L78), che interroga in ordine di priorità:
-  1. `window.__NEXT_DATA__.buildId` (presente nativamente in memoria nel contesto main).
-  2. Il tag `<script id="__NEXT_DATA__">`.
-  3. Gli script che terminano esplicitamente con `_buildManifest.js`.
-  4. Cache persistente in `localStorage.getItem('mw_build_manifest_id')` (previa validazione).
+### 3.2. Resilient Next.js `buildId` Resolution
+Next.js generates a unique build hash on each deployment.
+- **NEVER** rely on naive regexes on `/_next/static/...` without excluding reserved static directories (`chunks`, `css`, `media`, `development`, `webpack`).
+- Use [`getBuildId()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L80) which evaluates in strict priority order:
+  1. `window.__NEXT_DATA__.buildId` (accessible synchronously in main world).
+  2. The `<script id="__NEXT_DATA__">` DOM tag.
+  3. Scripts referencing `_buildManifest.js` or `_ssgManifest.js`.
+  4. Script `src` matching `/_next/static/<id>/` where `<id>` is not a reserved asset directory.
+  5. Validated cache in `localStorage.getItem('mw_build_manifest_id')`.
 
-### 3.3. Estrazione Dati Profilo a Doppia Fase (Zero-Latency + Fetch)
-Per i conteggi Downloads e Prints nel profilo (`attachProfileCounts`):
-1. **Fase 1 (In-Memory)**: Leggi prima di tutto `window.__NEXT_DATA__` (o il relativo elemento DOM). Se l'utente ha fatto un caricamento diretto della pagina, i dati sono già disponibili istantaneamente senza rete.
-2. **Fase 2 (Fetch Endpoint)**: Se `__NEXT_DATA__` è vuoto o non aggiornato (es. navigazione SPA), esegui il fetch ordinato:
+### 3.3. Two-Phase Profile Data Extraction (Followers, Downloads, Prints)
+In [`attachProfileCounts()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L2232):
+1. **Phase 1 (Zero-Latency In-Memory)**:
+   Inspect `window.__NEXT_DATA__` first. If the user loaded the profile directly or via SSR, all counts are immediately available without any network latency.
+2. **Phase 2 (Ordered Endpoint Fetch)**:
+   If `__NEXT_DATA__` is stale or missing after an SPA transition, fetch:
    - `/_next/data/${id}/${locale}/@${handle}.json`
    - Fallback `/_next/data/${id}/en/@${handle}.json`
-   - Fallback `/_next/data/${id}/${locale}.json` (dati sessione utente loggato)
-3. **Resilienza Schema Campi**:
-   Controlla sia la nuova struttura (`profile.downloadCount`, `profile.printCount`), sia quella legacy (`user.MWCount.myDesignDownloadCount`, `user.MWCount.myDesignPrintCount`).
+   - Fallback `/_next/data/${id}/${locale}.json` (logged-in user session data)
+3. **Resilient Field Schema Extraction**:
+   MakerWorld's user objects have distinct keys for creator performance vs. consumer activity:
+   - **Downloads (CRITICAL)**: MUST strictly use `myDesignDownloadCount` (or `MWCount.myDesignDownloadCount`). **NEVER** use `downloadCount` because `downloadCount` is the consumer history (total models downloaded by this user from the site, e.g. 50,000+), while `myDesignDownloadCount` represents downloads of the creator's published designs (e.g. 11.4k).
+   - **Prints**: Use `myDesignPrintCount` (or `MWCount.myDesignPrintCount`), falling back to `printCount` if missing.
+   - **Followers**: Check `fanCount`, `fansCount`, `followerCount`, `followersCount`, `fans`, `followers`, `MWCount.fanCount`, `MWCount.followerCount`. **NEVER** use `followCount` or `followingCount` because those represent "Following" (the number of accounts this user is following, e.g. 63), NOT Followers. If no exact count is found, omit Followers gracefully.
+   - Always parse strings containing digits using `parseInt(val, 10)` in addition to raw numbers.
 
-### 3.4. Selettori DOM Resilienti
-MakerWorld utilizza componenti React con classi dinamiche/generate da MUI o Tailwind.
-- Predisponi sempre selettori a cascata. Se un ID (es. `#userInfo_wrap`) dovesse scomparire, individua il contenitore tramite:
-  - Classi parziali: `[class*="userInfo"]`, `[class*="pageContent"]`.
-  - Strutture semantiche: `main`, `.pageContent > div`.
-  - Elementi sentinella: testi riconoscibili dei pulsanti come `"Get"`, `"Ottieni"`, `"Redeem"`.
+### 3.4. Resilient DOM Selectors
+MakerWorld uses React with dynamic Emotion/MUI hashed classes (e.g., `.mw-css-s01idy`).
+- **NEVER** bind to ephemeral hash classes like `.mw-css-XXXXX`.
+- Use cascading structural queries:
+  - Partial class matching: `[class*="userInfo"]`, `[class*="modelTags"]`.
+  - Semantic elements: `main`, `[class*="tab-anchor"]`.
+  - Text-based sentinels: Buttons matching `"Get"`, `"Ottieni"`, `"Redeem"`.
 
-### 3.5. Gestione SPA (Single Page Application)
-MakerWorld naviga senza ricaricare la pagina completa (`history.pushState` / `history.replaceState`).
-- `mw_injected.js` ascolta l'evento personalizzato `locationchange` scatenato dai wrapper di `history`.
-- Alla transizione di rotta:
-  - Se si abbandona `/points`, distruggi le istanze di Chart.js (`chart.destroy()`), rimuovi i contenitori e disattiva i timer di polling real-time (`stopRealtime()`).
-  - Se si cambia utente in `/@username`, resetta i flag `dataset.mwProfileInserted` e `dataset.mwProfileLoading` sul wrapper utente.
+### 3.5. Single Page Application (SPA) Lifecycle Handling
+MakerWorld routes internally using `history.pushState` and `history.replaceState`.
+- `mw_injected.js` hooks these methods and dispatches a synthetic `locationchange` event.
+- When navigating away from `/points`:
+  - Terminate Chart.js instances (`chart.destroy()`).
+  - Clear polling intervals (`stopRealtime()`).
+  - Detach container nodes.
+- When switching between creator profiles (`/@user1` -> `/@user2`):
+  - Clear `wrap.dataset.mwProfileInserted` and `wrap.dataset.mwProfileLoading`.
+  - Remove stale `#mw-profile-counts` nodes before re-fetching.
 
 ---
 
-## 4. API Endpoints MakerWorld Noti
+## 4. Known MakerWorld Endpoints
 
-| Endpoint | Metodo | Scopo | Note |
+| Endpoint | Method | Purpose | Notes |
 |---|---|---|---|
-| `https://makerworld.com/api/v1/point-service/point-bill/my?filter=all&limit=10000` | `GET` | Storico transazioni punti | Cookie `same-origin`. Ritorna `hits[]`. |
-| `https://makerworld.com/api/v1/point-service/product/products?shop=${market}` | `GET` | Prodotti e gift card del market | Esempio `shop=EU`, `shop=USA`. |
-| `https://makerworld.com/api/v1/search-service/suggest?keyword=${kw}&type=design_tag` | `GET` | Suggerimenti e conteggio tag | Usato da Inserisci Tag. |
-| `https://makerworld.com/_next/data/${buildId}/${locale}/points.json` | `GET` | Saldo punti corrente | `pageProps.pointInfo`. |
-| `https://makerworld.com/_next/data/${buildId}/${locale}/@${handle}.json` | `GET` | Dati profilo utente | `pageProps.initialState.user.profile`. |
-| `https://makerworld.com/_next/data/${buildId}/${locale}/my/data-overview/model.json` | `GET` | Statistiche modelli | Date range: `startDate` & `endDate`. |
+| `https://makerworld.com/api/v1/point-service/point-bill/my?filter=all&limit=10000` | `GET` | Historical points transactions | Cookie `same-origin`. Returns `hits[]`. |
+| `https://makerworld.com/api/v1/point-service/product/products?shop=${market}` | `GET` | Market store gift cards | e.g. `shop=EU`, `shop=USA`. |
+| `https://makerworld.com/api/v1/search-service/suggest?keyword=${kw}&type=design_tag` | `GET` | Search tag suggestion & frequency count | Used for tag threshold filtering. |
+| `https://makerworld.com/_next/data/${buildId}/${locale}/points.json` | `GET` | Current point balance | `pageProps.pointInfo`. |
+| `https://makerworld.com/_next/data/${buildId}/${locale}/@${handle}.json` | `GET` | Creator profile hydration data | `pageProps.initialState.user.profile`. |
+| `https://makerworld.com/_next/data/${buildId}/${locale}/my/data-overview/model.json` | `GET` | Model analytics overview | Supports date range filters. |
+| `https://makerworld.com/${locale}/my/creator-center/popular-searches` | `GET` | Popular creator search keywords | HTML page parsed for `inspirationalWordsList`. |
 
 ---
 
-## 5. Checklist per la Risoluzione dei Problemi (Troubleshooting)
+## 5. Troubleshooting & Maintenance Checklist
 
-Se una funzionalità smette di rispondere dopo un update del sito:
+If any feature stops working following a MakerWorld website update:
 
-1. **Il grafico dei punti non appare**:
-   - [ ] L'URL è riconosciuto da `isPointsPage()`? (Verifica se il percorso è cambiato, es. `/user/points`).
-   - [ ] Il selettore `targetParent` in `attachPointsChart` riesce a trovare il nodo genitore per inserire il contenitore?
-   - [ ] `fetch('.../point-bill/my')` ritorna 200 o richiede autenticazione/aggiornamento cookie?
-   - [ ] Chart.js è caricato in `window.Chart`?
+1. **Points Chart Does Not Appear**:
+   - [ ] Is `isPointsPage()` matching the current URL? Check if the route format changed.
+   - [ ] Does `attachPointsChart()` find a valid `targetParent` node in the DOM?
+   - [ ] Does the `/point-bill/my` fetch return HTTP 200 or is cookie re-authentication required?
+   - [ ] Is `Chart` accessible on `window.Chart`?
 
-2. **I conteggi Downloads/Prints nel profilo sono assenti**:
-   - [ ] L'URL contiene `/@`? Il regex `/@([^\/\?#]+)/` estrae correttamente l'handle?
-   - [ ] L'elemento `#userInfo_wrap` esiste ancora o ha cambiato tag/classe?
-   - [ ] Esegui in console: `JSON.stringify(window.__NEXT_DATA__.props.pageProps)` per verificare se i nomi delle proprietà sono cambiati (es. da `downloadCount` ad altro).
+2. **Followers, Downloads, or Prints Missing on Profile**:
+   - [ ] Does the URL contain `/@`? Verify regex extraction of `handleFromUrl`.
+   - [ ] Does `#userInfo_wrap` or its fallback selectors locate the profile header container?
+   - [ ] In browser DevTools Console, inspect: `console.log(window.__NEXT_DATA__.props.pageProps)` to confirm property names for follower, download, and print statistics.
 
-3. **La finestra di inserimento tag non funziona**:
-   - [ ] Il selettore `input.MuiAutocomplete-input` per il campo dei tag del modello corrisponde ancora al DOM attuale?
-   - [ ] `swal.js` è caricato correttamente?
+3. **Tag Insertion or Retrieval Fails**:
+   - [ ] Does `document.querySelector('[class*="modelTags"]')` still locate the tags wrapper?
+   - [ ] In `insertTags()`, check if the tag input field can still be focused via `input.MuiAutocomplete-input`.
+   - [ ] Verify that `swal.js` and `mw_injected.css` are loaded without CSP or style conflicts.
 
-4. **Test di sintassi rapido prima del rilascio**:
-   - Testa sempre il caricamento senza errori tramite runtime headless o browser inspection.
-   - Incrementa il numero di versione in `manifest.json`.
+4. **Release Validation**:
+   - Check JavaScript syntax across all files using a headless browser or node/linter.
+   - Increment the extension version in [`manifest.json`](file:///d:/Develop/Makerworld-Tags-Utils/manifest.json).
+   - In Chrome, navigate to `chrome://extensions`, click **Reload** under MakerWorld Tags Utils, and verify on live pages.

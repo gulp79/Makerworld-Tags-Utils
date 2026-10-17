@@ -139,10 +139,13 @@ function attachRecuperaTagsListener() {
     if (btn && !btn.dataset.listenerAttached) {
         btn.addEventListener("click", function (e) {
             if (e) e.preventDefault();
-            const testi = Array.from(document.querySelectorAll('[class = "MuiChip-label MuiChip-labelMedium mw-css-s01idy"]'))
-                .map(el => el.innerText);
+            // Resilient chip selection: look for chip labels in the tags container
+            const container = document.querySelector('[class*="modelTags"], [class*="tab-anchor"]')?.parentElement || document;
+            const chips = Array.from(container.querySelectorAll('[class*="MuiChip-label"], [class*="Chip-label"], .MuiChip-label'))
+                .map(el => (el.innerText || el.textContent || '').trim())
+                .filter(Boolean);
 
-            const arrayString = JSON.stringify(testi);
+            const arrayString = JSON.stringify(chips);
             navigator.clipboard.writeText(arrayString);
 
             swal("Done!", "Model tags copied to clipboard", "success", {
@@ -213,7 +216,7 @@ function attachInserisciTagsListener() {
                     }
 
                     if (insertMode === "raw") {
-                        // Inserisci solo i tag specificati, senza suggerimenti
+                        // Insert only specified tags without suggestion queries
                         try {
                             await insertTags(tags);
                             removeUploadingBackdrop();
@@ -228,7 +231,7 @@ function attachInserisciTagsListener() {
                         return;
                     }
 
-                    // Mostra loader per le altre modalità
+                    // Display progress loader for suggestion modes
                     swal({
                         title: "Please wait...",
                         text: "Processing tags",
@@ -237,66 +240,55 @@ function attachInserisciTagsListener() {
                         closeOnEsc: false,
                     });
 
-                    let results = [];
-                    const promises = [];
-                    for (let i = 0; i < tags.length; i++) {
-                        promises.push(new Promise((resolve, reject) => {
-                            var xhr = new XMLHttpRequest();
-                            var url = "https://makerworld.com/api/v1/search-service/suggest?keyword=" + encodeURIComponent(tags[i]) + "&type=design_tag";
-                            xhr.open('GET', url, true);
-                            xhr.setRequestHeader('Content-Type', 'application/json');
-                            xhr.onload = function () {
-                                if (xhr.status === 200 || xhr.status == 201) {
-                                    try {
-                                        var suggestions = JSON.parse(xhr.responseText).suggestions || [];
-                                        suggestions.sort((a, b) => b.count - a.count);
-                                        // push only the first/top suggestion (as an array) so downstream logic works
-                                        if (suggestions.length) results.push([suggestions[0]]); else results.push([]);
-                                        resolve();
-                                    } catch (e) {
-                                        reject(e);
-                                    }
-                                } else {
-                                    reject(new Error('Errore nella richiesta API: ' + xhr.status));
-                                }
-                            };
-                            xhr.onerror = function () {
-                                reject(new Error('Errore di rete'));
-                            };
-                            xhr.send();
-                        }));
-                    }
-
                     try {
-                        await Promise.all(promises);
+                        const results = await Promise.all(tags.map(async (tag) => {
+                            try {
+                                const url = `https://makerworld.com/api/v1/search-service/suggest?keyword=${encodeURIComponent(tag)}&type=design_tag`;
+                                const resp = await fetch(url, {
+                                    headers: { 'Content-Type': 'application/json' },
+                                    credentials: 'same-origin'
+                                });
+                                if (!resp.ok) {
+                                    throw new Error(`API request failed with status: ${resp.status}`);
+                                }
+                                const data = await resp.json();
+                                const suggestions = data.suggestions || [];
+                                suggestions.sort((a, b) => b.count - a.count);
+                                return suggestions.length ? [suggestions[0]] : [];
+                            } catch (err) {
+                                console.warn(`Failed to fetch suggestions for tag "${tag}":`, err);
+                                return [];
+                            }
+                        }));
+
                         swal.close();
-                        var flattened = results
+                        const flattened = results
                             .map(subArray => subArray.filter(item => item.count > minOccurrences))
                             .filter(subArray => subArray.length > 0)
                             .flat();
 
-                        // Deduplica
-                        let uniqueMap = new Map();
+                        // Deduplicate suggestions by tag text
+                        const uniqueMap = new Map();
                         flattened.forEach(item => {
                             const key = item.text.toLowerCase();
                             if (!uniqueMap.has(key)) uniqueMap.set(key, item);
                         });
-                        let uniqueFlattened = Array.from(uniqueMap.values());
+                        const uniqueFlattened = Array.from(uniqueMap.values());
 
                         if (insertMode === "threshold") {
-                            // Solo tag sopra la soglia
+                            // Only tags strictly exceeding the occurrence threshold
                             const textArray = uniqueFlattened.map(item => item.text);
                             confirmAndInsert(textArray);
                             return;
                         }
 
-                        // For non-raw modes we simply use the deduplicated suggestions
+                        // For other modes, use the deduplicated suggestions
                         const textArray = uniqueFlattened.map(item => item.text);
                         confirmAndInsert(textArray);
 
                     } catch (error) {
                         swal.close();
-                        swal("Error", error.message, "error");
+                        swal("Error", error.message || "Failed processing tags", "error");
                     }
                 }
             });
@@ -371,7 +363,11 @@ async function fetchTopTagsAndRender() {
     if (!listEl) return;
     listEl.innerHTML = '<div style="color:#666">Loading top tags...</div>';
     try {
-        const resp = await fetch('https://makerworld.com/en/my/creator-center/popular-searches', { credentials: 'same-origin' });
+        const locale = getPageLocale();
+        let resp = await fetch(`https://makerworld.com/${locale}/my/creator-center/popular-searches`, { credentials: 'same-origin' });
+        if (!resp.ok && locale !== 'en') {
+            resp = await fetch('https://makerworld.com/en/my/creator-center/popular-searches', { credentials: 'same-origin' });
+        }
         if (!resp.ok) throw new Error('HTTP ' + resp.status);
         const text = await resp.text();
         const parser = new DOMParser();
@@ -450,7 +446,7 @@ var todayPointsLoaded = false;
 var pointsChartLoaded = false;
 
 
-// Inserisce un grafico con la cronologia dei punti prima del footer sulla pagina /en/points
+// Injects a points history chart before the footer on the points page (/points)
 function attachPointsChart() {
     if (document.getElementById('mw-points-chart-container')) {
         pointsChartLoaded = true;
@@ -491,7 +487,7 @@ function attachPointsChart() {
 
         pointsChartLoaded = true;
 
-        // Crea contenitore del grafico
+        // Create chart container
         const container = document.createElement('div');
         container.id = 'mw-points-chart-container';
         // keep container sizing minimal (avoid forcing wide layout)
@@ -1141,15 +1137,15 @@ function attachPointsChart() {
                     return;
                 }
 
-                // Ordina per data ascendente
+                // Sort by date ascending
                 hits.sort((a, b) => new Date(a.createTime) - new Date(b.createTime));
 
-                // Calcola totali giornalieri separando regular, exclusive e uscite (redeem)
+                // Calculate daily totals separating regular, exclusive, and redemptions (out)
                 // NOTE: use UTC date parts for aggregation so grouping is stable across timezones/DST
                 const dateMap = new Map();
-                // Aggregazione per modelli (titolo -> { totalPoints, lastDate })
+                // Model aggregation (title -> { totalPoints, lastDate })
                 let modelMap = new Map();
-                // Per ogni data, mappa titolo -> points ricevuti quel giorno
+                // For each date, map title -> points received that day
                 let modelDailyMap = new Map();
                 hits.forEach(entry => {
                     const d = new Date(entry.createTime);
@@ -1200,12 +1196,12 @@ function attachPointsChart() {
                     } catch (e) { /* ignore model extraction errors */ }
                 });
 
-                // Ordina le date in ordine ascendente
+                // Sort dates in ascending order
                 let labels = Array.from(dateMap.keys()).sort();
                 let dailyRegularValues = labels.map(k => {
                     const v = dateMap.get(k); return v ? Math.round((v.regular || 0) * 100) / 100 : 0;
                 });
-                // exclusive positive (earned) e exclusive redeemed (out) — later compute net
+                // exclusive positive (earned) and exclusive redeemed (out) — later compute net
                 let dailyExclusivePosValues = labels.map(k => {
                     const v = dateMap.get(k); return v ? Math.round((v.exclusivePos || 0) * 100) / 100 : 0;
                 });
@@ -1216,16 +1212,16 @@ function attachPointsChart() {
                     const v = dateMap.get(k); return v ? Math.round((v.out || 0) * 100) / 100 : 0;
                 });
 
-                // Totale 'in' giornaliero (regular + exclusive)
+                // Total daily 'in' (regular + exclusive)
                 // daily exclusive net = earned - redeemed (used for predictions)
                 let dailyExclusiveValues = labels.map((k, i) => Math.round(((dailyExclusivePosValues[i] || 0) - (dailyExclusiveOutValues[i] || 0)) * 100) / 100);
                 // dailyExclusiveEarned shows only positive exclusive earned for visualization (do not show negative exclusive values on chart)
                 let dailyExclusiveEarned = labels.map((k, i) => (dailyExclusivePosValues[i] || 0));
                 let dailyInValues = labels.map((k, i) => Math.round(((dailyRegularValues[i] || 0) + (dailyExclusiveValues[i] || 0)) * 100) / 100);
 
-                // Valori netti giornalieri (in - out) usati per cumulativo
+                // Net daily values (in - out) used for cumulative chart
                 let netDailyValues = labels.map((k, i) => Math.round(((dailyInValues[i] || 0) - (dailyOutValues[i] || 0)) * 100) / 100);
-                // Cumulativo per data (sommando i net giornalieri)
+                // Cumulative by date (summing net daily values)
                 let cumulativeValues = [];
                 netDailyValues.reduce((acc, cur) => {
                     const next = acc + cur;
@@ -1233,7 +1229,7 @@ function attachPointsChart() {
                     return next;
                 }, 0);
 
-                // Cumulativo delle exclusive net (earned - redeemed) — usato per previsioni in denaro
+                // Cumulative net exclusive (earned - redeemed) — used for cash earnings projections
                 let cumulativeExclusiveValues = [];
                 dailyExclusiveValues.reduce((acc, cur) => {
                     const next = acc + (cur || 0);
@@ -1241,7 +1237,7 @@ function attachPointsChart() {
                     return next;
                 }, 0);
 
-                // Aggregazione mensile (exclusive earned e exclusive redeemed)
+                // Monthly aggregation (exclusive earned and exclusive redeemed)
                 let monthMap = new Map();
                 for (let i = 0; i < labels.length; i++) {
                     const d = labels[i]; // YYYY-MM-DD
@@ -1256,16 +1252,16 @@ function attachPointsChart() {
                     obj.days += 1;
                 }
 
-                // Prepara chiavi ordinate per la tabella mensile
+                // Prepare sorted keys for the monthly table
                 let monthKeys = Array.from(monthMap.keys()).sort();
 
-                // Funzione che renderizza il riepilogo mensile (solo valori exclusive convertiti in USD)
+                // Render monthly summary (exclusive values converted to USD)
                 function renderMonthlySummary() {
                     try {
                         const statsEl = container.querySelector('#mw-points-monthly-stats');
                         if (!statsEl) return;
 
-                        // Totali e medie (solo exclusive earned considerati per le medie principali)
+                        // Totals and averages (only exclusive earned considered for primary averages)
                         let sumMonthlyExclusiveEarned = 0;
                         let sumDailyExclusiveEarned = 0;
                         monthKeys.forEach(k => { sumMonthlyExclusiveEarned += (monthMap.get(k).exclusiveEarned || 0); });
@@ -1274,13 +1270,13 @@ function attachPointsChart() {
                         const avgExclusivePerMonthPts = monthKeys.length ? (sumMonthlyExclusiveEarned / monthKeys.length) : 0;
                         const avgExclusivePerDayPts = labels.length ? (sumDailyExclusiveEarned / labels.length) : 0;
 
-                        // Valore mese corrente (exclusive earned)
+                        // Current month value (exclusive earned)
                         const now = new Date();
                         const currentMonthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
                         const currentMonthObj = monthMap.get(currentMonthKey) || { exclusiveEarned: 0, exclusiveRedeemed: 0, days: 0 };
                         const currentMonthExclusivePts = currentMonthObj.exclusiveEarned || 0;
 
-                        // Converti in USD
+                        // Convert to USD
                         const currentMonthUsd = currentMonthExclusivePts * POINT_TO_USD;
                         const avgPerMonthUsd = avgExclusivePerMonthPts * POINT_TO_USD;
                         const avgPerDayUsd = avgExclusivePerDayPts * POINT_TO_USD;
@@ -1961,7 +1957,7 @@ function attachPointsChart() {
             });
 
     } catch (e) {
-        // Non bloccare l'esecuzione
+        // Do not block execution
         console.warn('attachPointsChart error', e);
     }
 }
@@ -2207,16 +2203,16 @@ async function renderGiftcardsIndicator() {
     }
 }
 
-// Funzione che attacca entrambi i listener
+// Attach all event listeners and DOM observers
 function attachAllListeners() {
     try { syncThemeClass(); } catch (e) { }
     attachRecuperaTagsListener();
     attachInserisciTagsListener();
-    attachPointsChart(); // inserisce il grafico dei punti se siamo su /en/points
-    attachProfileCounts(); // insert downloads/prints on profile pages
+    attachPointsChart(); // Insert points chart if on points page
+    attachProfileCounts(); // Insert followers/downloads/prints on profile pages
 }
 
-// Prova ad attaccare subito, poi ogni volta che cambia il DOM
+// Try to attach immediately, then observe DOM changes
 attachAllListeners();
 
 if (window.__mw_main_observer) {
@@ -2228,7 +2224,7 @@ if (mainTarget) {
     window.__mw_main_observer.observe(mainTarget, { childList: true, subtree: true });
 }
 
-// Insert Downloads/Prints counts on public profile pages under #userInfo_wrap
+// Insert Followers/Downloads/Prints counts on public profile pages under #userInfo_wrap
 function getBuildIdFromScripts() {
     return getBuildId();
 }
@@ -2270,13 +2266,31 @@ function attachProfileCounts() {
             return;
         }
 
-        function renderCounts(downloads, prints) {
+        function renderCounts(downloads, prints, followers) {
             if (wrap.querySelector('#mw-profile-counts')) return;
             const node = document.createElement('div');
             node.id = 'mw-profile-counts';
             node.style.fontSize = '13px';
             node.style.marginTop = '6px';
-            node.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><div><strong>Downloads:</strong> ${downloads !== null && downloads !== undefined ? Number(downloads).toLocaleString() : 'N/A'}</div><div><strong>Prints:</strong> ${prints !== null && prints !== undefined ? Number(prints).toLocaleString() : 'N/A'}</div></div>`;
+
+            const items = [];
+            // Only display Followers if an exact count is reliably found
+            if (followers !== null && followers !== undefined) {
+                items.push(`<div><strong>Followers:</strong> ${Number(followers).toLocaleString()}</div>`);
+            }
+            if (downloads !== null && downloads !== undefined) {
+                items.push(`<div><strong>Downloads:</strong> ${Number(downloads).toLocaleString()}</div>`);
+            }
+            if (prints !== null && prints !== undefined) {
+                items.push(`<div><strong>Prints:</strong> ${Number(prints).toLocaleString()}</div>`);
+            }
+
+            if (!items.length) {
+                wrap.dataset.mwProfileLoading = '';
+                return;
+            }
+
+            node.innerHTML = `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${items.join('')}</div>`;
 
             // Insert after first child (between header/stats and coin banner) or append
             const first = wrap.firstElementChild;
@@ -2287,27 +2301,87 @@ function attachProfileCounts() {
             }
             wrap.dataset.mwProfileInserted = '1';
             wrap.dataset.mwProfileLoading = '';
+
+            // Also enrich the native follower counter element with a tooltip if followers is available
+            if (followers !== null && followers !== undefined) {
+                try {
+                    const exactFollowersStr = Number(followers).toLocaleString();
+                    const followerElems = Array.from(wrap.querySelectorAll('a, span, div, p')).filter(el => {
+                        const t = (el.textContent || '').trim().toLowerCase();
+                        return (t.includes('follower') || t.includes('seguaci')) && t.length < 50;
+                    });
+                    followerElems.forEach(el => {
+                        el.title = `${exactFollowersStr} followers`;
+                    });
+                } catch (e) { /* ignore */ }
+            }
         }
 
-        function extractCountsFromObj(obj) {
-            if (!obj) return null;
+        function extractProfileMetrics(pp) {
+            if (!pp) return null;
+            function parseNum(val) {
+                if (typeof val === 'number' && !isNaN(val)) return val;
+                if (typeof val === 'string' && /^\d+$/.test(val.trim())) return parseInt(val.trim(), 10);
+                return null;
+            }
+
+            const candidates = [
+                pp.initialState?.user?.MWCount,
+                pp.initialState?.user?.profile?.MWCount,
+                pp.initialState?.user?.profile,
+                pp.initialState?.user,
+                pp.userProfile?.MWCount,
+                pp.userProfile,
+                pp.user?.MWCount,
+                pp.user,
+                pp.profile?.MWCount,
+                pp.profile,
+                pp.session?.user?.MWCount,
+                pp.session?.user
+            ].filter(Boolean);
+
             let d = null;
             let p = null;
-            if (typeof obj.downloadCount === 'number') d = obj.downloadCount;
-            else if (typeof obj.downloads === 'number') d = obj.downloads;
-            else if (typeof obj.myDesignDownloadCount === 'number') d = obj.myDesignDownloadCount;
+            let f = null;
 
-            if (typeof obj.printCount === 'number') p = obj.printCount;
-            else if (typeof obj.prints === 'number') p = obj.prints;
-            else if (typeof obj.myDesignPrintCount === 'number') p = obj.myDesignPrintCount;
-
-            if ((d === null || p === null) && obj.MWCount) {
-                if (d === null && typeof obj.MWCount.myDesignDownloadCount === 'number') d = obj.MWCount.myDesignDownloadCount;
-                if (p === null && typeof obj.MWCount.myDesignPrintCount === 'number') p = obj.MWCount.myDesignPrintCount;
-                if (d === null && typeof obj.MWCount.downloadCount === 'number') d = obj.MWCount.downloadCount;
-                if (p === null && typeof obj.MWCount.printCount === 'number') p = obj.MWCount.printCount;
+            for (const obj of candidates) {
+                // Strictly extract creator design downloads (myDesignDownloadCount).
+                // Do NOT use downloadCount, as downloadCount represents personal downloaded models history.
+                if (d === null) {
+                    d = parseNum(obj.myDesignDownloadCount ?? obj.MWCount?.myDesignDownloadCount);
+                }
+                // Strictly extract creator design prints (myDesignPrintCount).
+                if (p === null) {
+                    p = parseNum(obj.myDesignPrintCount ?? obj.MWCount?.myDesignPrintCount);
+                }
+                // Strictly extract followers count. NEVER use followCount or followingCount ("Seguito").
+                if (f === null) {
+                    f = parseNum(
+                        obj.fanCount ??
+                        obj.fansCount ??
+                        obj.followerCount ??
+                        obj.followersCount ??
+                        obj.fans ??
+                        obj.followers ??
+                        obj.MWCount?.fanCount ??
+                        obj.MWCount?.fansCount ??
+                        obj.MWCount?.followerCount ??
+                        obj.MWCount?.followersCount ??
+                        obj.MWCount?.fans ??
+                        obj.MWCount?.followers
+                    );
+                }
             }
-            return (d !== null || p !== null) ? { downloads: d, prints: p } : null;
+
+            // Fallback for prints only if myDesignPrintCount was not found
+            if (p === null) {
+                for (const obj of candidates) {
+                    p = parseNum(obj.printCount ?? obj.prints ?? obj.MWCount?.printCount);
+                    if (p !== null) break;
+                }
+            }
+
+            return (d !== null || p !== null || f !== null) ? { downloads: d, prints: p, followers: f } : null;
         }
 
         // STEP 1: Instant in-memory extraction from window.__NEXT_DATA__ or script tag
@@ -2316,26 +2390,10 @@ function attachProfileCounts() {
             const nd = window.__NEXT_DATA__ || (nextDataScript ? JSON.parse(nextDataScript.textContent || '{}') : null);
             if (nd) {
                 const pp = nd.props?.pageProps || nd.pageProps || {};
-
-                // 1. Check profile in initialState (for any user profile page)
-                const prof = pp.initialState?.user?.profile || pp.userProfile || pp.profile || pp.user;
-                const resProf = extractCountsFromObj(prof);
-                if (resProf) {
-                    renderCounts(resProf.downloads, resProf.prints);
+                const metrics = extractProfileMetrics(pp);
+                if (metrics && (metrics.downloads !== null || metrics.prints !== null)) {
+                    renderCounts(metrics.downloads, metrics.prints, metrics.followers);
                     return;
-                }
-
-                // 2. Check session user (if viewing own profile)
-                const sUser = pp.session?.user || pp.user;
-                if (sUser) {
-                    const sHandle = sUser.handle || sUser.username || sUser.name;
-                    if (!sHandle || String(sHandle).toLowerCase() === String(handleFromUrl).toLowerCase()) {
-                        const resSess = extractCountsFromObj(sUser);
-                        if (resSess) {
-                            renderCounts(resSess.downloads, resSess.prints);
-                            return;
-                        }
-                    }
                 }
             }
         } catch (e) {
@@ -2364,24 +2422,10 @@ function attachProfileCounts() {
                     if (!r.ok) continue;
                     const j = await r.json();
                     const pp = j?.pageProps || j?.props?.pageProps || {};
-
-                    const prof = pp.initialState?.user?.profile || pp.userProfile || pp.profile || pp.user;
-                    const resProf = extractCountsFromObj(prof);
-                    if (resProf) {
-                        renderCounts(resProf.downloads, resProf.prints);
+                    const metrics = extractProfileMetrics(pp);
+                    if (metrics && (metrics.downloads !== null || metrics.prints !== null)) {
+                        renderCounts(metrics.downloads, metrics.prints, metrics.followers);
                         return true;
-                    }
-
-                    const sUser = pp.session?.user || pp.user;
-                    if (sUser) {
-                        const sHandle = sUser.handle || sUser.username || sUser.name;
-                        if (!sHandle || String(sHandle).toLowerCase() === String(handleFromUrl).toLowerCase()) {
-                            const resSess = extractCountsFromObj(sUser);
-                            if (resSess) {
-                                renderCounts(resSess.downloads, resSess.prints);
-                                return true;
-                            }
-                        }
                     }
                 } catch (e) {
                     console.debug('Failed fetching profile URL:', u, e);
@@ -2533,10 +2577,15 @@ function insertTags(tags) {
             }));
         }
 
-        const inputSelector = 'input.MuiAutocomplete-input';
-        const input = document.querySelectorAll(inputSelector)[1];
+        const tagSection = document.querySelector('[class*="modelTags"], [class*="js-scroll-tags"]');
+        let input = tagSection ? tagSection.querySelector('input.MuiAutocomplete-input, input[class*="Autocomplete-input"]') : null;
         if (!input) {
-            console.warn("Campo input non trovato.");
+            const inputs = document.querySelectorAll('input.MuiAutocomplete-input, input[class*="Autocomplete-input"]');
+            input = inputs[1] || inputs[0];
+        }
+        if (!input) {
+            console.warn("Tag input field not found.");
+            reject(new Error("Tag input field not found"));
             return;
         }
 
@@ -2544,7 +2593,7 @@ function insertTags(tags) {
 
         function typeNextTag() {
             if (index >= tags.length) {
-                // give UI a short moment to finalize and then resolve
+                // Give UI a short moment to finalize and then resolve
                 setTimeout(() => {
                     try { removeUploadingBackdrop(); } catch (e) { }
                     resolve();
@@ -2556,7 +2605,7 @@ function insertTags(tags) {
             input.focus();
             triggerInputEvent(input, tag);
 
-            // Simula pressione di "Enter"
+            // Simulate "Enter" key press
             input.dispatchEvent(new KeyboardEvent('keydown', {
                 key: 'Enter',
                 code: 'Enter',
@@ -2569,7 +2618,7 @@ function insertTags(tags) {
             }));
 
             index++;
-            setTimeout(typeNextTag, 50); // tempo per React per aggiornare lo stato
+            setTimeout(typeNextTag, 50); // Allow React time to update state
         }
 
         typeNextTag();
