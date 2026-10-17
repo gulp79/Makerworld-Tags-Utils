@@ -2,6 +2,9 @@
 
 This document serves as the architectural reference, engineering guide, and troubleshooting handbook for AI agents and human developers maintaining, extending, or repairing the **MakerWorld Tags Utils** Chrome extension.
 
+> [!IMPORTANT]
+> **Language Policy**: All code comments, file names, documentation, commit messages, console logs, and generated texts MUST strictly be written in **English** to maintain codebase consistency and facilitate international collaboration.
+
 ---
 
 ## 1. Project Overview
@@ -10,7 +13,7 @@ This document serves as the architectural reference, engineering guide, and trou
 
 ### Core Features
 1. **Model Tag Management** (on model creation and edit pages):
-   - **Retrieve Tags** (`#recuperaTags`): Copies all current model tags to clipboard as a JSON array.
+   - **Retrieve Tags** (`#recuperaTags`): Copies all current model tags to clipboard as a clean, comma-separated list (e.g. `tag1, tag2, tag3`) without JSON brackets or quotes.
    - **Insert Tags** (`#inserisciTags`): Ingests tags via text or JSON array with options for raw insertion or search-frequency threshold filtering.
    - **Bulk Cleanup**: Quick "Remove all tags" action to rapidly clear assigned tags.
    - **Top Searches**: Dynamic chips showing trending search terms fetched directly from the Creator Center.
@@ -21,7 +24,7 @@ This document serves as the architectural reference, engineering guide, and trou
    - Interactive gift card redemption estimator with market currency selection (MUI Select integration).
    - Per-model revenue breakdown and performance rankings.
 3. **Exact Profile Statistics (`/@username`)**:
-   - Extracts and displays precise, unrounded counts for **Followers**, **Downloads**, and **Prints** directly below the creator header and social links.
+   - Extracts and displays precise, unrounded counts for **Followers**, **Downloads**, and **Prints** stacked vertically directly below the creator header and social links.
    - Adds native tooltip hints revealing exact follower counts on native condensed badges (e.g. `3.1 k`).
 
 ---

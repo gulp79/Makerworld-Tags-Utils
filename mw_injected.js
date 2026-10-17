@@ -145,8 +145,8 @@ function attachRecuperaTagsListener() {
                 .map(el => (el.innerText || el.textContent || '').trim())
                 .filter(Boolean);
 
-            const arrayString = JSON.stringify(chips);
-            navigator.clipboard.writeText(arrayString);
+            const tagString = chips.join(', ');
+            navigator.clipboard.writeText(tagString);
 
             swal("Done!", "Model tags copied to clipboard", "success", {
                 buttons: false,
@@ -2290,7 +2290,7 @@ function attachProfileCounts() {
                 return;
             }
 
-            node.innerHTML = `<div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">${items.join('')}</div>`;
+            node.innerHTML = `<div style="display:flex;flex-direction:column;gap:3px;align-items:flex-start">${items.join('')}</div>`;
 
             // Insert after first child (between header/stats and coin banner) or append
             const first = wrap.firstElementChild;
