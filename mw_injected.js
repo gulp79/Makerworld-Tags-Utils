@@ -56,6 +56,84 @@ try {
     syncThemeClass();
 } catch (e) { }
 
+// Helper to detect current locale (e.g. 'en', 'it', 'de')
+function getPageLocale() {
+    try {
+        const match = (location.pathname || '').match(/^\/([a-zA-Z]{2}(?:-[a-zA-Z]+)?)(?:\/|$)/);
+        return match ? match[1].toLowerCase() : 'en';
+    } catch (e) {
+        return 'en';
+    }
+}
+
+// Helper to detect if current page is the Points page (works across any language like /it/points or /en/points)
+function isPointsPage() {
+    try {
+        const path = (location.pathname || '').toLowerCase();
+        return path.includes('/points');
+    } catch (e) {
+        return false;
+    }
+}
+
+// Helper to reliably extract the Next.js buildId without ever confusing it with static asset directories like 'chunks'
+function getBuildId() {
+    try {
+        // 1. Next.js window.__NEXT_DATA__
+        if (window.__NEXT_DATA__ && typeof window.__NEXT_DATA__.buildId === 'string' && window.__NEXT_DATA__.buildId) {
+            const id = window.__NEXT_DATA__.buildId;
+            try { localStorage.setItem('mw_build_manifest_id', id); } catch (e) {}
+            return id;
+        }
+
+        // 2. <script id="__NEXT_DATA__"> element
+        const nextDataEl = document.getElementById('__NEXT_DATA__');
+        if (nextDataEl && nextDataEl.textContent) {
+            try {
+                const parsed = JSON.parse(nextDataEl.textContent);
+                if (parsed && typeof parsed.buildId === 'string' && parsed.buildId) {
+                    const id = parsed.buildId;
+                    try { localStorage.setItem('mw_build_manifest_id', id); } catch (e) {}
+                    return id;
+                }
+            } catch (e) { }
+        }
+
+        // 3. Script with _buildManifest.js (Next.js standard)
+        const scripts = Array.from(document.querySelectorAll('script[src]'));
+        for (const s of scripts) {
+            const src = s.src || '';
+            const matchManifest = src.match(/_next\/static\/([^\/]+)\/(?:_buildManifest|_ssgManifest)\.js/);
+            if (matchManifest && matchManifest[1]) {
+                const id = matchManifest[1];
+                try { localStorage.setItem('mw_build_manifest_id', id); } catch (e) {}
+                return id;
+            }
+        }
+
+        // 4. Script with _next/static/<id>/ where id is not chunks/css/media/development/webpack
+        for (const s of scripts) {
+            const src = s.src || '';
+            const m = src.match(/_next\/static\/([^\/]+)\//);
+            if (m && m[1] && !['chunks', 'css', 'media', 'development', 'webpack'].includes(m[1].toLowerCase())) {
+                const id = m[1];
+                try { localStorage.setItem('mw_build_manifest_id', id); } catch (e) {}
+                return id;
+            }
+        }
+
+        // 5. Stored build id from localStorage if valid
+        const stored = localStorage.getItem('mw_build_manifest_id');
+        if (stored && !['chunks', 'css', 'media', 'development', 'webpack'].includes(stored.toLowerCase())) {
+            return stored;
+        }
+
+        return null;
+    } catch (e) {
+        return null;
+    }
+}
+
 function attachRecuperaTagsListener() {
     const btn = document.getElementById("recuperaTags");
     if (btn && !btn.dataset.listenerAttached) {
@@ -380,10 +458,36 @@ function attachPointsChart() {
     }
     if (pointsChartLoaded) pointsChartLoaded = false;
     try {
-        if (!location.href.includes('/en/points')) return;
+        if (!isPointsPage()) return;
 
-        const pageContent = document.querySelector('.pageContent');
-        if (!pageContent || !pageContent.firstElementChild) return;
+        // Try multiple selectors for the page content container (MakerWorld may change class names across updates)
+        let targetParent = null;
+        const pageContent = document.querySelector('.pageContent') || document.querySelector('[class*="pageContent"]');
+        if (pageContent && pageContent.firstElementChild) {
+            targetParent = pageContent.firstElementChild;
+        } else if (pageContent) {
+            targetParent = pageContent;
+        } else {
+            // Find container of product cards (buttons saying 'Get', 'Ottieni', or 'Redeem')
+            const cardBtn = Array.from(document.querySelectorAll('button, div')).find(el => {
+                const t = (el.textContent || '').trim();
+                return t === 'Get' || t === 'Ottieni' || t === 'Redeem';
+            });
+            if (cardBtn) {
+                let cur = cardBtn;
+                while (cur && cur.parentElement && cur.parentElement !== document.body && cur.parentElement.id !== '__next') {
+                    if (cur.parentElement.children.length >= 2 && cur.parentElement.clientWidth > 400) {
+                        targetParent = cur.parentElement.parentElement || cur.parentElement;
+                        break;
+                    }
+                    cur = cur.parentElement;
+                }
+            }
+        }
+        if (!targetParent) {
+            targetParent = document.querySelector('main') || document.querySelector('#__next > div > div') || document.querySelector('#__next > div');
+        }
+        if (!targetParent) return;
 
         pointsChartLoaded = true;
 
@@ -436,8 +540,8 @@ function attachPointsChart() {
 
         const msg = container.querySelector('#mw-points-chart-msg');
 
-        // Insert as last child of the first child of .pageContent
-        pageContent.firstElementChild.appendChild(container);
+        // Insert container into targetParent
+        targetParent.appendChild(container);
 
         // --- Tabs and Models panel (added) ---
         (function setupModelsUI() {
@@ -531,32 +635,16 @@ function attachPointsChart() {
 
                 function getStoredBuildId() {
                     try {
-                        // Preferred: find buildManifest script
-                        const byBuild = Array.from(document.querySelectorAll('script[src]')).filter(s => (s.src || '').includes('buildManifest'));
-                        if (byBuild.length) {
-                            const id = byBuild[0].src.split('/')[5] || null;
-                            if (id) {
-                                const prev = localStorage.getItem('mw_build_manifest_id');
-                                if (prev !== id) { localStorage.setItem('mw_build_manifest_id', id); modelCache.list = null; modelCache.details = {}; }
-                                return id;
+                        const id = getBuildId();
+                        if (id) {
+                            const prev = localStorage.getItem('mw_build_manifest_id');
+                            if (prev !== id) {
+                                localStorage.setItem('mw_build_manifest_id', id);
+                                modelCache.list = null;
+                                modelCache.details = {};
                             }
+                            return id;
                         }
-
-                        // Fallback: look for _next/static/<id>/ pattern in any script src
-                        const allScripts = Array.from(document.querySelectorAll('script[src]'));
-                        for (const s of allScripts) {
-                            try {
-                                const m = s.src.match(/_next\/static\/([^\/]+)\//);
-                                if (m && m[1]) {
-                                    const id = m[1];
-                                    const prev = localStorage.getItem('mw_build_manifest_id');
-                                    if (prev !== id) { localStorage.setItem('mw_build_manifest_id', id); modelCache.list = null; modelCache.details = {}; }
-                                    return id;
-                                }
-                            } catch (e) { /* ignore per-script errors */ }
-                        }
-
-                        // Last resort: return stored value (may be null)
                         return localStorage.getItem('mw_build_manifest_id') || null;
                     } catch (e) { return localStorage.getItem('mw_build_manifest_id') || null; }
                 }
@@ -585,9 +673,14 @@ function attachPointsChart() {
                         if (listMsgEl) listMsgEl.textContent = err;
                         throw new Error(err);
                     }
-                    const url = `https://makerworld.com/_next/data/${id}/en/my/data-overview/model.json?startDate=${startDate}&endDate=${endDate}`;
+                    const loc = getPageLocale();
+                    let url = `https://makerworld.com/_next/data/${id}/${loc}/my/data-overview/model.json?startDate=${startDate}&endDate=${endDate}`;
                     try {
-                        const r = await fetch(url, { credentials: 'same-origin' });
+                        let r = await fetch(url, { credentials: 'same-origin' });
+                        if (!r.ok && loc !== 'en') {
+                            url = `https://makerworld.com/_next/data/${id}/en/my/data-overview/model.json?startDate=${startDate}&endDate=${endDate}`;
+                            r = await fetch(url, { credentials: 'same-origin' });
+                        }
                         if (!r.ok) {
                             const err = 'HTTP ' + r.status + ' when fetching model list';
                             console.warn(err, url);
@@ -621,8 +714,13 @@ function attachPointsChart() {
                     const id = getStoredBuildId();
                     if (!id) throw new Error('buildManifest id not found');
                     const start = (publishTime || '').split('T')[0] || '';
-                    const url = `https://makerworld.com/_next/data/${id}/en/my/data-overview/model/${designId}.json?designId=${designId}&startDate=${start}&endDate=${endDate}`;
-                    const r = await fetch(url, { credentials: 'same-origin' });
+                    const loc = getPageLocale();
+                    let url = `https://makerworld.com/_next/data/${id}/${loc}/my/data-overview/model/${designId}.json?designId=${designId}&startDate=${start}&endDate=${endDate}`;
+                    let r = await fetch(url, { credentials: 'same-origin' });
+                    if (!r.ok && loc !== 'en') {
+                        url = `https://makerworld.com/_next/data/${id}/en/my/data-overview/model/${designId}.json?designId=${designId}&startDate=${start}&endDate=${endDate}`;
+                        r = await fetch(url, { credentials: 'same-origin' });
+                    }
                     if (!r.ok) throw new Error('HTTP ' + r.status);
                     const j = await r.json();
                     // try multiple locations for modelData
@@ -917,12 +1015,17 @@ function attachPointsChart() {
                         return;
                     }
 
-                    const url = `https://makerworld.com/_next/data/${id}/en/my/data-overview/model.json?startDate=${startDate}&endDate=${endDate}`;
+                    const loc = getPageLocale();
+                    let url = `https://makerworld.com/_next/data/${id}/${loc}/my/data-overview/model.json?startDate=${startDate}&endDate=${endDate}`;
                     const msgEl = container.querySelector('#mw-global-msg');
                     if (msgEl) msgEl.textContent = 'Loading global data...';
 
                     try {
-                        const r = await fetch(url, { credentials: 'same-origin' });
+                        let r = await fetch(url, { credentials: 'same-origin' });
+                        if (!r.ok && loc !== 'en') {
+                            url = `https://makerworld.com/_next/data/${id}/en/my/data-overview/model.json?startDate=${startDate}&endDate=${endDate}`;
+                            r = await fetch(url, { credentials: 'same-origin' });
+                        }
                         if (!r.ok) throw new Error('HTTP ' + r.status);
                         const j = await r.json();
 
@@ -1667,7 +1770,7 @@ function attachPointsChart() {
                                 }
 
                                 // 2. Don't poll if we're not on the points page anymore
-                                if (!location.href.includes('/en/points')) {
+                                if (!isPointsPage()) {
                                     stopRealtime();
                                     return;
                                 }
@@ -1841,7 +1944,7 @@ function attachPointsChart() {
                         if (!window.__mw_visibility_listener_attached) {
                             window.__mw_visibility_listener_attached = true;
                             document.addEventListener('visibilitychange', () => {
-                                if (document.visibilityState === 'visible' && location.href.includes('/en/points')) {
+                                if (document.visibilityState === 'visible' && isPointsPage()) {
                                     if (typeof window.__mw_trigger_realtime_update === 'function') {
                                         window.__mw_trigger_realtime_update();
                                     }
@@ -1960,8 +2063,7 @@ async function renderGiftcardsIndicator() {
         }
 
         if (!market) {
-            el.innerHTML = '<div style="color:#666">Market not detected. Visit makerworld.com to select your market.</div>';
-            return;
+            market = localStorage.getItem('mw_market_selector') || 'EU';
         }
 
         // 2. Fetch giftcard data from API
@@ -2001,36 +2103,57 @@ async function renderGiftcardsIndicator() {
         // 3. Fetch total points from points.json
         let totalPoints = null;
         try {
-            // Find buildManifest id
-            const byBuild = Array.from(document.querySelectorAll('script[src]')).filter(s => (s.src || '').includes('buildManifest'));
-            let buildId = null;
-            if (byBuild.length) {
-                buildId = byBuild[0].src.split('/')[5] || null;
-            }
-            if (!buildId) {
-                const allScripts = Array.from(document.querySelectorAll('script[src]'));
-                for (const s of allScripts) {
-                    try {
-                        const m = s.src.match(/_next\/static\/([^\/]+)\//);
-                        if (m && m[1]) {
-                            buildId = m[1];
-                            break;
-                        }
-                    } catch (e) { }
-                }
-            }
-
+            const buildId = getBuildId();
             if (buildId) {
-                const pointsUrl = `https://makerworld.com/_next/data/${buildId}/en/points.json`;
-                const pointsResp = await fetch(pointsUrl, { credentials: 'same-origin' });
+                const loc = getPageLocale();
+                let pointsUrl = `https://makerworld.com/_next/data/${buildId}/${loc}/points.json`;
+                let pointsResp = await fetch(pointsUrl, { credentials: 'same-origin' });
+                if (!pointsResp.ok && loc !== 'en') {
+                    pointsUrl = `https://makerworld.com/_next/data/${buildId}/en/points.json`;
+                    pointsResp = await fetch(pointsUrl, { credentials: 'same-origin' });
+                }
                 if (pointsResp.ok) {
                     const pointsJson = await pointsResp.json();
-                    const pInfo = pointsJson && pointsJson.pageProps && pointsJson.pageProps.pointInfo;
+                    // Try multiple paths for pointInfo (structure may change across MakerWorld updates)
+                    const pInfo = (pointsJson && pointsJson.pageProps && pointsJson.pageProps.pointInfo)
+                        || (pointsJson && pointsJson.props && pointsJson.props.pageProps && pointsJson.props.pageProps.pointInfo)
+                        || (pointsJson && pointsJson.pageProps && pointsJson.pageProps.initialState && pointsJson.pageProps.initialState.pointInfo)
+                        || null;
                     if (pInfo) {
                         // Prioritize current balance (point / availablePoint) over lifetime total (totalPoint)
                         totalPoints = Number(pInfo.point) || Number(pInfo.availablePoint) || Number(pInfo.totalPoint);
                     }
                 }
+            }
+
+            // Fallback: try parsing __NEXT_DATA__ from the current page if we're on the points page
+            if (totalPoints === null && isPointsPage()) {
+                try {
+                    const nextDataScript = document.getElementById('__NEXT_DATA__');
+                    if (nextDataScript) {
+                        const nd = JSON.parse(nextDataScript.textContent || nextDataScript.innerText || '{}');
+                        const pp = (nd.props && nd.props.pageProps) ? nd.props.pageProps : (nd.pageProps || null);
+                        if (pp) {
+                            const pi = pp.pointInfo || (pp.initialState && pp.initialState.pointInfo) || null;
+                            if (pi) {
+                                totalPoints = Number(pi.point) || Number(pi.availablePoint) || Number(pi.totalPoint);
+                            }
+                        }
+                    }
+                } catch (e) { /* ignore */ }
+            }
+
+            // Fallback: try direct API endpoint for points balance
+            if (totalPoints === null) {
+                try {
+                    const apiResp = await fetch('https://makerworld.com/api/v1/point-service/point/my', { credentials: 'same-origin' });
+                    if (apiResp.ok) {
+                        const apiJson = await apiResp.json();
+                        if (apiJson) {
+                            totalPoints = Number(apiJson.point) || Number(apiJson.availablePoint) || Number(apiJson.totalPoint) || null;
+                        }
+                    }
+                } catch (e) { /* ignore API fallback errors */ }
             }
         } catch (e) {
             console.warn('Total points fetch error', e);
@@ -2107,86 +2230,177 @@ if (mainTarget) {
 
 // Insert Downloads/Prints counts on public profile pages under #userInfo_wrap
 function getBuildIdFromScripts() {
-    try {
-        // look for buildManifest script first
-        const byBuild = Array.from(document.querySelectorAll('script[src]')).filter(s => (s.src || '').includes('buildManifest'));
-        if (byBuild.length) {
-            const id = byBuild[0].src.split('/')[5] || null;
-            if (id) return id;
-        }
-        const allScripts = Array.from(document.querySelectorAll('script[src]'));
-        for (const s of allScripts) {
-            try {
-                const m = s.src.match(/_next\/static\/([^\/]+)\//);
-                if (m && m[1]) return m[1];
-            } catch (e) { }
-        }
-        return localStorage.getItem('mw_build_manifest_id') || null;
-    } catch (e) { return localStorage.getItem('mw_build_manifest_id') || null; }
+    return getBuildId();
 }
 
 function attachProfileCounts() {
     try {
-        if (!location.pathname || !location.pathname.startsWith('/en/@')) return;
-        const wrap = document.getElementById('userInfo_wrap');
+        const path = location.pathname || '';
+        // Match profile URLs on any locale (e.g. /en/@user, /it/@user, /@user)
+        if (!path.includes('/@')) return;
+
+        // Resiliently locate the userInfo wrapper
+        let wrap = document.getElementById('userInfo_wrap');
+        if (!wrap) {
+            wrap = document.querySelector('[class*="userInfo_wrap"]') ||
+                   document.querySelector('[class*="userInfo"]') ||
+                   document.querySelector('[id*="userInfo"]');
+        }
+        if (!wrap) {
+            const handleEl = Array.from(document.querySelectorAll('div, span, p')).find(el => {
+                const t = (el.textContent || '').trim();
+                return t.startsWith('@') && t.length < 50;
+            });
+            if (handleEl) {
+                wrap = handleEl.closest('[class*="wrap"], [class*="info"], [class*="user"], [class*="profile"]') || handleEl.parentElement;
+            }
+        }
         if (!wrap) return;
-        // avoid duplicate runs: check a dataset flag or existing node
+
+        // Avoid duplicate runs
         if (wrap.dataset.mwProfileInserted === '1' || wrap.querySelector('#mw-profile-counts')) return;
-        // mark as loading so concurrent observers don't trigger multiple fetches
         if (wrap.dataset.mwProfileLoading === '1') return;
         wrap.dataset.mwProfileLoading = '1';
 
-        const id = getBuildIdFromScripts();
-        if (!id) { wrap.dataset.mwProfileLoading = ''; return; }
-        const url = `https://makerworld.com/_next/data/${id}/en.json`;
-        fetch(url, { credentials: 'same-origin' }).then(r => {
-            if (!r.ok) throw new Error('HTTP ' + r.status);
-            return r.json();
-        }).then(j => {
-            try {
-                // use direct path: j.pageProps.session.user (site exposes pageProps at root)
-                const pageProps = (j && j.pageProps) ? j.pageProps : null;
-                if (!pageProps) {
-                    console.warn('attachProfileCounts: j.pageProps missing in _next data');
-                    wrap.dataset.mwProfileLoading = '';
+        // Extract username handle from the URL path
+        const handleMatch = path.match(/\/@([^\/\?#]+)/);
+        const handleFromUrl = handleMatch ? decodeURIComponent(handleMatch[1]) : null;
+        if (!handleFromUrl) {
+            wrap.dataset.mwProfileLoading = '';
+            return;
+        }
+
+        function renderCounts(downloads, prints) {
+            if (wrap.querySelector('#mw-profile-counts')) return;
+            const node = document.createElement('div');
+            node.id = 'mw-profile-counts';
+            node.style.fontSize = '13px';
+            node.style.marginTop = '6px';
+            node.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><div><strong>Downloads:</strong> ${downloads !== null && downloads !== undefined ? Number(downloads).toLocaleString() : 'N/A'}</div><div><strong>Prints:</strong> ${prints !== null && prints !== undefined ? Number(prints).toLocaleString() : 'N/A'}</div></div>`;
+
+            // Insert after first child (between header/stats and coin banner) or append
+            const first = wrap.firstElementChild;
+            if (first && first.parentNode) {
+                first.parentNode.insertBefore(node, first.nextSibling);
+            } else {
+                wrap.appendChild(node);
+            }
+            wrap.dataset.mwProfileInserted = '1';
+            wrap.dataset.mwProfileLoading = '';
+        }
+
+        function extractCountsFromObj(obj) {
+            if (!obj) return null;
+            let d = null;
+            let p = null;
+            if (typeof obj.downloadCount === 'number') d = obj.downloadCount;
+            else if (typeof obj.downloads === 'number') d = obj.downloads;
+            else if (typeof obj.myDesignDownloadCount === 'number') d = obj.myDesignDownloadCount;
+
+            if (typeof obj.printCount === 'number') p = obj.printCount;
+            else if (typeof obj.prints === 'number') p = obj.prints;
+            else if (typeof obj.myDesignPrintCount === 'number') p = obj.myDesignPrintCount;
+
+            if ((d === null || p === null) && obj.MWCount) {
+                if (d === null && typeof obj.MWCount.myDesignDownloadCount === 'number') d = obj.MWCount.myDesignDownloadCount;
+                if (p === null && typeof obj.MWCount.myDesignPrintCount === 'number') p = obj.MWCount.myDesignPrintCount;
+                if (d === null && typeof obj.MWCount.downloadCount === 'number') d = obj.MWCount.downloadCount;
+                if (p === null && typeof obj.MWCount.printCount === 'number') p = obj.MWCount.printCount;
+            }
+            return (d !== null || p !== null) ? { downloads: d, prints: p } : null;
+        }
+
+        // STEP 1: Instant in-memory extraction from window.__NEXT_DATA__ or script tag
+        try {
+            const nextDataScript = document.getElementById('__NEXT_DATA__');
+            const nd = window.__NEXT_DATA__ || (nextDataScript ? JSON.parse(nextDataScript.textContent || '{}') : null);
+            if (nd) {
+                const pp = nd.props?.pageProps || nd.pageProps || {};
+
+                // 1. Check profile in initialState (for any user profile page)
+                const prof = pp.initialState?.user?.profile || pp.userProfile || pp.profile || pp.user;
+                const resProf = extractCountsFromObj(prof);
+                if (resProf) {
+                    renderCounts(resProf.downloads, resProf.prints);
                     return;
                 }
-                const session = pageProps.session || null;
-                const user = session ? session.user : null;
 
-                // extract handle from URL and from JSON to ensure it's the user's personal page
-                const path = location.pathname || '';
-                const match = path.match(/^\/en\/@([^\/]+)/);
-                const handleFromUrl = match ? decodeURIComponent(match[1]) : null;
-
-                let handleFromJson = null;
-                if (user) {
-                    handleFromJson = user.handle || user.username || user.name || null;
+                // 2. Check session user (if viewing own profile)
+                const sUser = pp.session?.user || pp.user;
+                if (sUser) {
+                    const sHandle = sUser.handle || sUser.username || sUser.name;
+                    if (!sHandle || String(sHandle).toLowerCase() === String(handleFromUrl).toLowerCase()) {
+                        const resSess = extractCountsFromObj(sUser);
+                        if (resSess) {
+                            renderCounts(resSess.downloads, resSess.prints);
+                            return;
+                        }
+                    }
                 }
+            }
+        } catch (e) {
+            console.debug('Error in immediate __NEXT_DATA__ extraction:', e);
+        }
 
-                if (!handleFromUrl || !handleFromJson || String(handleFromUrl).toLowerCase() !== String(handleFromJson).toLowerCase()) {
-                    // not the owner's profile; clear loading flag and exit
-                    wrap.dataset.mwProfileLoading = '';
-                    return;
+        // STEP 2: Fetch Next.js JSON for this profile
+        const id = getBuildId();
+        if (!id) {
+            wrap.dataset.mwProfileLoading = '';
+            return;
+        }
+
+        const locale = getPageLocale();
+        const urlsToTry = [
+            `https://makerworld.com/_next/data/${id}/${locale}/@${encodeURIComponent(handleFromUrl)}.json`,
+            locale !== 'en' ? `https://makerworld.com/_next/data/${id}/en/@${encodeURIComponent(handleFromUrl)}.json` : null,
+            `https://makerworld.com/_next/data/${id}/${locale}.json`,
+            locale !== 'en' ? `https://makerworld.com/_next/data/${id}/en.json` : null
+        ].filter(Boolean);
+
+        async function tryFetchUrls(urls) {
+            for (const u of urls) {
+                try {
+                    const r = await fetch(u, { credentials: 'same-origin' });
+                    if (!r.ok) continue;
+                    const j = await r.json();
+                    const pp = j?.pageProps || j?.props?.pageProps || {};
+
+                    const prof = pp.initialState?.user?.profile || pp.userProfile || pp.profile || pp.user;
+                    const resProf = extractCountsFromObj(prof);
+                    if (resProf) {
+                        renderCounts(resProf.downloads, resProf.prints);
+                        return true;
+                    }
+
+                    const sUser = pp.session?.user || pp.user;
+                    if (sUser) {
+                        const sHandle = sUser.handle || sUser.username || sUser.name;
+                        if (!sHandle || String(sHandle).toLowerCase() === String(handleFromUrl).toLowerCase()) {
+                            const resSess = extractCountsFromObj(sUser);
+                            if (resSess) {
+                                renderCounts(resSess.downloads, resSess.prints);
+                                return true;
+                            }
+                        }
+                    }
+                } catch (e) {
+                    console.debug('Failed fetching profile URL:', u, e);
                 }
+            }
+            return false;
+        }
 
-                const mwc = user && user.MWCount ? user.MWCount : null;
-                const prints = (mwc && (typeof mwc.myDesignPrintCount === 'number')) ? mwc.myDesignPrintCount : null;
-                const downloads = (mwc && (typeof mwc.myDesignDownloadCount === 'number')) ? mwc.myDesignDownloadCount : null;
-                const node = document.createElement('div');
-                node.id = 'mw-profile-counts';
-                node.style.fontSize = '13px';
-                node.style.marginTop = '6px';
-                node.innerHTML = `<div style="display:flex;gap:12px;align-items:center"><div><strong>Downloads:</strong> ${downloads !== null ? downloads : 'N/A'}</div><div><strong>Prints:</strong> ${prints !== null ? prints : 'N/A'}</div></div>`;
-                const first = wrap.firstElementChild;
-                if (first && first.parentNode) first.parentNode.insertBefore(node, first.nextSibling);
-                else wrap.appendChild(node);
-                // mark inserted and clear loading
-                wrap.dataset.mwProfileInserted = '1';
+        tryFetchUrls(urlsToTry).then(success => {
+            if (!success) {
                 wrap.dataset.mwProfileLoading = '';
-            } catch (e) { console.warn('attachProfileCounts parse error', e); wrap.dataset.mwProfileLoading = ''; }
-        }).catch(err => { wrap.dataset.mwProfileLoading = ''; /* ignore network errors silently */ });
-    } catch (e) { /* ignore */ }
+            }
+        }).catch(() => {
+            wrap.dataset.mwProfileLoading = '';
+        });
+
+    } catch (e) {
+        console.warn('attachProfileCounts error', e);
+    }
 }
 
 // Watch SPA navigation and remove/recreate chart when route changes
@@ -2194,7 +2408,7 @@ function attachProfileCounts() {
     let lastHref = location.href;
 
     function removeChartIfNeeded() {
-        const isPoints = location.href.includes('/en/points');
+        const isPoints = isPointsPage();
         if (!isPoints) {
             if (typeof window.__mw_stop_realtime === 'function') {
                 try { window.__mw_stop_realtime(); } catch (e) {}
@@ -2213,6 +2427,20 @@ function attachProfileCounts() {
             // If we navigated back to points, attempt to re-attach
             try { attachPointsChart(); } catch (e) { /* ignore */ }
         }
+
+        // Reset profile counts on SPA navigation so they get re-fetched for the new profile
+        try {
+            const wrap = document.getElementById('userInfo_wrap') || document.querySelector('[class*="userInfo"]');
+            if (wrap) {
+                wrap.dataset.mwProfileInserted = '';
+                wrap.dataset.mwProfileLoading = '';
+                const oldNode = wrap.querySelector('#mw-profile-counts');
+                if (oldNode) oldNode.remove();
+            }
+            if (location.pathname.includes('/@')) {
+                setTimeout(attachProfileCounts, 150);
+            }
+        } catch (e) { /* ignore */ }
     }
 
     // Intercept history changes so SPA navigations emit an event
@@ -2233,7 +2461,6 @@ function attachProfileCounts() {
     window.addEventListener('locationchange', () => {
         if (location.href === lastHref) return;
         lastHref = location.href;
-        // small timeout to allow DOM updates
         setTimeout(removeChartIfNeeded, 50);
     });
 
