@@ -9,7 +9,9 @@ This document serves as the architectural reference, engineering guide, and trou
 
 ## 1. Project Overview
 
-**MakerWorld Tags Utils** is a Manifest V3 browser extension designed for the **MakerWorld** 3D printing model repository (a **Next.js** SSR/SPA web platform utilizing React, Material-UI, and Tailwind CSS).
+**MakerWorld Tags Utils** is a dual-target project designed for the **MakerWorld** 3D printing model repository (a **Next.js** SSR/SPA web platform utilizing React, Material-UI, and Tailwind CSS). It is simultaneously distributed in two formats from a single source of truth:
+1. **Manifest V3 Browser Extension** (unpacked Chrome extension).
+2. **Tampermonkey / Violentmonkey Userscript** ([`TamperMonkeyScript/makerworld-tags-utils.user.js`](file:///d:/Develop/Makerworld-Tags-Utils/TamperMonkeyScript/makerworld-tags-utils.user.js)).
 
 ### Core Features
 1. **Model Tag Management** (on model creation and edit pages):
@@ -52,27 +54,37 @@ manifest.json (MV3)
         └── Real-time transaction polling and background synchronization
 ```
 
-### Key Files
-- [`manifest.json`](file:///d:/Develop/Makerworld-Tags-Utils/manifest.json): Extension configuration (Manifest V3, permissions, web accessible resources).
-- [`mw_inject.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_inject.js): Bootstrap script running in the isolated world. Handles DOM button mounting and scripts injection into the main world.
-- [`mw_injected.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js): **Core application engine**. Runs directly in the page's execution scope; handles Next.js state extraction, API requests, Chart.js instances, and DOM updates.
+### Key Files & Single Source of Truth
+- [`manifest.json`](file:///d:/Develop/Makerworld-Tags-Utils/manifest.json): Extension configuration (Manifest V3, permissions, web accessible resources). Also serves as the version source for the Userscript build.
+- [`mw_inject.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_inject.js): Bootstrap script running in the isolated world for Chrome extension mode. Handles DOM button mounting and scripts injection into the main world.
+- [`mw_injected.js`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js): **Core application engine (Single Source of Truth)**. Runs directly in the page's execution scope; handles Next.js state extraction, API requests, Chart.js instances, and DOM updates.
 - [`mw_injected.css`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.css): UI styles for injected elements and modals, including full Dark Mode overrides.
 - [`background.js`](file:///d:/Develop/Makerworld-Tags-Utils/background.js): Minimal Manifest V3 service worker.
+- [`TamperMonkeyScript/build_userscript.py`](file:///d:/Develop/Makerworld-Tags-Utils/TamperMonkeyScript/build_userscript.py): Build automation tool that extracts version from `manifest.json`, inlines `mw_injected.css`, wraps tag injection logic, and combines it with `mw_injected.js` to produce the standalone Userscript.
+- [`TamperMonkeyScript/makerworld-tags-utils.user.js`](file:///d:/Develop/Makerworld-Tags-Utils/TamperMonkeyScript/makerworld-tags-utils.user.js): Generated Userscript compatible with Tampermonkey, Violentmonkey, etc.
 
 ---
 
-## 3. Best Practices & Rules of Thumb for Upgrades
+## 3. Testing Environment & Browser Automation
+
+> [!NOTE]
+> **Live Chrome Testing via MCP**: The developer's Chrome browser is configured with an **MCP (Model Context Protocol)** server that enables AI agents to automate live browser interactions and perform real-world testing on MakerWorld.
+> - **Platform Scope**: This MCP extension is connected and active within **Opencode** (not Antigravity). Agents running inside Opencode can leverage this browser MCP toolset directly to inspect live DOM structures, test button injections, and verify chart rendering in a real logged-in session.
+
+---
+
+## 4. Best Practices & Rules of Thumb for Upgrades
 
 Whenever MakerWorld updates their platform, breaking changes typically fall into four categories: route localization shifts, Next.js `buildId` rotation, data schema modifications, and CSS/DOM restructuring. Always adhere to these principles:
 
-### 3.1. Locale & Internationalization (i18n) Independence
+### 4.1. Locale & Internationalization (i18n) Independence
 MakerWorld serves localized routes (`/en/`, `/it/`, `/de/`, `/fr/`, `/zh-CN/`, or root without prefix).
 - **NEVER** hardcode localized routes like `/en/points` or `/en/@`.
 - Use [`isPointsPage()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L70) (`location.pathname.toLowerCase().includes('/points')`) to verify points pages across all locales.
 - Use [`getPageLocale()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L60) to detect current URL language codes.
 - When querying `_next/data/${buildId}/${locale}/...`, **always provide an `en` fallback** if the localized request returns non-200.
 
-### 3.2. Resilient Next.js `buildId` Resolution
+### 4.2. Resilient Next.js `buildId` Resolution
 Next.js generates a unique build hash on each deployment.
 - **NEVER** rely on naive regexes on `/_next/static/...` without excluding reserved static directories (`chunks`, `css`, `media`, `development`, `webpack`).
 - Use [`getBuildId()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L80) which evaluates in strict priority order:
@@ -82,7 +94,7 @@ Next.js generates a unique build hash on each deployment.
   4. Script `src` matching `/_next/static/<id>/` where `<id>` is not a reserved asset directory.
   5. Validated cache in `localStorage.getItem('mw_build_manifest_id')`.
 
-### 3.3. Two-Phase Profile Data Extraction (Followers, Downloads, Prints)
+### 4.3. Two-Phase Profile Data Extraction (Followers, Downloads, Prints)
 In [`attachProfileCounts()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injected.js#L2232):
 1. **Phase 1 (Zero-Latency In-Memory)**:
    Inspect `window.__NEXT_DATA__` first. If the user loaded the profile directly or via SSR, all counts are immediately available without any network latency.
@@ -98,7 +110,7 @@ In [`attachProfileCounts()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injecte
    - **Followers**: Check `fanCount`, `fansCount`, `followerCount`, `followersCount`, `fans`, `followers`, `MWCount.fanCount`, `MWCount.followerCount`. **NEVER** use `followCount` or `followingCount` because those represent "Following" (the number of accounts this user is following, e.g. 63), NOT Followers. If no exact count is found, omit Followers gracefully.
    - Always parse strings containing digits using `parseInt(val, 10)` in addition to raw numbers.
 
-### 3.4. Resilient DOM Selectors
+### 4.4. Resilient DOM Selectors
 MakerWorld uses React with dynamic Emotion/MUI hashed classes (e.g., `.mw-css-s01idy`).
 - **NEVER** bind to ephemeral hash classes like `.mw-css-XXXXX`.
 - Use cascading structural queries:
@@ -106,7 +118,7 @@ MakerWorld uses React with dynamic Emotion/MUI hashed classes (e.g., `.mw-css-s0
   - Semantic elements: `main`, `[class*="tab-anchor"]`.
   - Text-based sentinels: Buttons matching `"Get"`, `"Ottieni"`, `"Redeem"`.
 
-### 3.5. Single Page Application (SPA) Lifecycle Handling
+### 4.5. Single Page Application (SPA) Lifecycle Handling
 MakerWorld routes internally using `history.pushState` and `history.replaceState`.
 - `mw_injected.js` hooks these methods and dispatches a synthetic `locationchange` event.
 - When navigating away from `/points`:
@@ -119,7 +131,7 @@ MakerWorld routes internally using `history.pushState` and `history.replaceState
 
 ---
 
-## 4. Known MakerWorld Endpoints
+## 5. Known MakerWorld Endpoints
 
 | Endpoint | Method | Purpose | Notes |
 |---|---|---|---|
@@ -133,7 +145,7 @@ MakerWorld routes internally using `history.pushState` and `history.replaceState
 
 ---
 
-## 5. Troubleshooting & Maintenance Checklist
+## 6. Troubleshooting & Maintenance Checklist
 
 If any feature stops working following a MakerWorld website update:
 
@@ -153,7 +165,9 @@ If any feature stops working following a MakerWorld website update:
    - [ ] In `insertTags()`, check if the tag input field can still be focused via `input.MuiAutocomplete-input`.
    - [ ] Verify that `swal.js` and `mw_injected.css` are loaded without CSP or style conflicts.
 
-4. **Release Validation**:
+4. **Release & Userscript Synchronization Validation**:
    - Check JavaScript syntax across all files using a headless browser or node/linter.
+   - If developing under Opencode, use the available Chrome browser MCP server to execute live validation on MakerWorld pages.
    - Increment the extension version in [`manifest.json`](file:///d:/Develop/Makerworld-Tags-Utils/manifest.json).
-   - In Chrome, navigate to `chrome://extensions`, click **Reload** under MakerWorld Tags Utils, and verify on live pages.
+   - Run `python TamperMonkeyScript/build_userscript.py` to regenerate `TamperMonkeyScript/makerworld-tags-utils.user.js` and keep the Userscript distribution 100% in sync with the extension.
+   - In Chrome, navigate to `chrome://extensions`, click **Reload** under MakerWorld Tags Utils, and verify on live pages (or reinstall/update the userscript in Tampermonkey).

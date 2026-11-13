@@ -33,6 +33,21 @@
 
 ## 🚀 Installation Guide
 
+You can use **MakerWorld Tags Utils** either as a **Tampermonkey Userscript** (recommended for quick one-click installation and automatic updates across Chrome, Firefox, Edge, Safari, and Mobile) or as a **Standalone Chrome Extension**.
+
+### Option A: Tampermonkey / Violentmonkey Userscript (Easiest)
+
+1. Install a userscript manager extension if you haven't already:
+   - [Tampermonkey](https://www.tampermonkey.net/) (Chrome, Edge, Firefox, Safari, Opera)
+   - Or [Violentmonkey](https://violentmonkey.github.io/)
+2. Click here to install directly: **[TamperMonkeyScript/makerworld-tags-utils.user.js](TamperMonkeyScript/makerworld-tags-utils.user.js?raw=1)** (or copy-paste its content into a new userscript).
+3. Tampermonkey will prompt you to install. Click **Install**.
+4. Open [MakerWorld](https://makerworld.com) — the utilities are active!
+
+---
+
+### Option B: Standalone Chrome Extension (Developer Mode)
+
 Since this is an open-source extension, you can install it directly in developer mode on any Chromium-based browser (Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, etc.):
 
 1. **Clone or Download the Repository**:
@@ -66,19 +81,36 @@ Since this is an open-source extension, you can install it directly in developer
 ## 📁 Project Structure
 
 ```text
-├── manifest.json       # Extension configuration (Manifest V3)
-├── background.js       # Background service worker
-├── index.html          # Template for injected UI action buttons
-├── mw_inject.js        # Content script handling DOM injection & observer
-├── mw_injected.js      # Main logic: tags, charts, modals, and data processing
-├── mw_injected.css     # Styling for injected components (Light & Dark themes)
-├── swal.js             # SweetAlert dialog library
-├── chart.js            # Chart.js library (bundled locally, no CDN dependency)
-├── logo.png            # Extension icon (256x256)
-├── .gitignore          # Git ignore rules
-├── LICENSE             # MIT License
-└── README.md           # Project documentation
+├── manifest.json                # Extension configuration (Manifest V3)
+├── background.js                # Background service worker
+├── index.html                   # Template for injected UI action buttons
+├── mw_inject.js                 # Content script handling DOM injection & observer
+├── mw_injected.js               # Main logic: tags, charts, modals, and data processing
+├── mw_injected.css              # Styling for injected components (Light & Dark themes)
+├── swal.js                      # SweetAlert dialog library
+├── chart.js                     # Chart.js library (bundled locally, no CDN dependency)
+├── logo.png                     # Extension icon (256x256)
+├── TamperMonkeyScript/          # Dedicated directory for Tampermonkey distribution
+│   ├── makerworld-tags-utils.user.js # Standalone Tampermonkey / Violentmonkey Userscript
+│   └── build_userscript.py      # Build tool to synchronize Userscript with core code
+├── .gitignore                   # Git ignore rules
+├── LICENSE                      # MIT License
+└── README.md                    # Project documentation
 ```
+
+---
+
+## 🔨 Development & Building the Userscript
+
+All core logic lives in `mw_injected.js` and styling in `mw_injected.css`.
+
+Whenever you update the extension code or bump the version in `manifest.json`, synchronize the Tampermonkey Userscript by running:
+
+```bash
+python TamperMonkeyScript/build_userscript.py
+```
+
+This automatically inlines the styles, wraps the button injection routines, updates the metadata header, and generates `TamperMonkeyScript/makerworld-tags-utils.user.js`.
 
 ---
 
