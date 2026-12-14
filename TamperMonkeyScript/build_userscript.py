@@ -75,27 +75,70 @@ def build():
 (function() {
     'use strict';
 
-    function createButtons() {
+    function createButtons(isNewLayout) {
         const btnRetrieve = document.createElement('button');
         btnRetrieve.type = 'button';
         btnRetrieve.id = 'recuperaTags';
-        btnRetrieve.style.marginLeft = '10px';
-        btnRetrieve.style.marginTop = '50px';
-        btnRetrieve.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-xqcik0';
+        if (isNewLayout) {
+            btnRetrieve.className = 'mw-tag-action-btn';
+        } else {
+            btnRetrieve.style.marginLeft = '10px';
+            btnRetrieve.style.marginTop = '50px';
+            btnRetrieve.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-xqcik0';
+        }
         btnRetrieve.textContent = 'Retrieve tags';
 
         const btnInsert = document.createElement('button');
         btnInsert.type = 'button';
         btnInsert.id = 'inserisciTags';
-        btnInsert.style.marginTop = '50px';
-        btnInsert.style.marginBottom = '20px';
-        btnInsert.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91';
+        if (isNewLayout) {
+            btnInsert.className = 'mw-tag-action-btn';
+        } else {
+            btnInsert.style.marginTop = '50px';
+            btnInsert.style.marginBottom = '20px';
+            btnInsert.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91';
+        }
         btnInsert.textContent = 'Insert tags';
 
         return { btnRetrieve, btnInsert };
     }
 
+    function findNewLayoutTagField() {
+        const byAttr = document.querySelector('[data-upload-field="modelBaseInfo.tags"]');
+        if (byAttr) return byAttr;
+
+        const tagInput = Array.from(document.querySelectorAll('input.MuiAutocomplete-input, input[role="combobox"]'))
+            .find(el => /separate tags|\btags?\b|etichett/i.test(el.placeholder || ''));
+        if (tagInput) {
+            return tagInput.closest('[data-upload-field]') ||
+                   tagInput.closest('.MuiAutocomplete-root')?.parentElement?.parentElement ||
+                   null;
+        }
+        return null;
+    }
+
     function checkAndMountButtons() {
+        // 1. New MakerWorld upload/edit layout
+        const newTagField = findNewLayoutTagField();
+        if (newTagField) {
+            let actionsBar = newTagField.querySelector('#mw-tags-actions');
+            if (!actionsBar) {
+                actionsBar = document.createElement('div');
+                actionsBar.id = 'mw-tags-actions';
+                newTagField.appendChild(actionsBar);
+            }
+
+            const needRetrieve = !actionsBar.querySelector('#recuperaTags');
+            const needInsert = !actionsBar.querySelector('#inserisciTags');
+            if (!needRetrieve && !needInsert) return;
+
+            const { btnRetrieve, btnInsert } = createButtons(true);
+            if (needInsert) actionsBar.appendChild(btnInsert);
+            if (needRetrieve) actionsBar.appendChild(btnRetrieve);
+            return;
+        }
+
+        // 2. Legacy layout fallback
         const anchorRetrieve = document.querySelector('[class*="tab-anchor"]');
         const anchorInsert = document.querySelector('[class*="modelTags"][class*="js-scroll-tags"]');
 
@@ -104,7 +147,7 @@ def build():
 
         if (!needRetrieve && !needInsert) return;
 
-        const { btnRetrieve, btnInsert } = createButtons();
+        const { btnRetrieve, btnInsert } = createButtons(false);
 
         if (needRetrieve) {
             anchorRetrieve.appendChild(btnRetrieve);

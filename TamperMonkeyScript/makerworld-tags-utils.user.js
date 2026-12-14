@@ -50,6 +50,45 @@
     font-size: 13px;
 }
 
+/* Tag action buttons row (new MakerWorld upload/edit layout) */
+#mw-tags-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.mw-tag-action-btn {
+    height: 34px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.2;
+    border: none;
+    cursor: pointer;
+    background-color: #00ae42;
+    color: #ffffff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+
+.mw-tag-action-btn:hover {
+    background-color: #009639;
+}
+
+.mw-tag-action-btn--danger {
+    background-color: #e53935 !important;
+    color: #ffffff !important;
+}
+
+.mw-tag-action-btn--danger:hover {
+    background-color: #c62828 !important;
+}
+
 /* Top Searches container and buttons */
 #mw-top-tags {
     margin-top: 8px;
@@ -426,27 +465,70 @@ body.dark #mw-points-details-toggle {
 (function() {
     'use strict';
 
-    function createButtons() {
+    function createButtons(isNewLayout) {
         const btnRetrieve = document.createElement('button');
         btnRetrieve.type = 'button';
         btnRetrieve.id = 'recuperaTags';
-        btnRetrieve.style.marginLeft = '10px';
-        btnRetrieve.style.marginTop = '50px';
-        btnRetrieve.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-xqcik0';
+        if (isNewLayout) {
+            btnRetrieve.className = 'mw-tag-action-btn';
+        } else {
+            btnRetrieve.style.marginLeft = '10px';
+            btnRetrieve.style.marginTop = '50px';
+            btnRetrieve.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-xqcik0';
+        }
         btnRetrieve.textContent = 'Retrieve tags';
 
         const btnInsert = document.createElement('button');
         btnInsert.type = 'button';
         btnInsert.id = 'inserisciTags';
-        btnInsert.style.marginTop = '50px';
-        btnInsert.style.marginBottom = '20px';
-        btnInsert.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91';
+        if (isNewLayout) {
+            btnInsert.className = 'mw-tag-action-btn';
+        } else {
+            btnInsert.style.marginTop = '50px';
+            btnInsert.style.marginBottom = '20px';
+            btnInsert.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91';
+        }
         btnInsert.textContent = 'Insert tags';
 
         return { btnRetrieve, btnInsert };
     }
 
+    function findNewLayoutTagField() {
+        const byAttr = document.querySelector('[data-upload-field="modelBaseInfo.tags"]');
+        if (byAttr) return byAttr;
+
+        const tagInput = Array.from(document.querySelectorAll('input.MuiAutocomplete-input, input[role="combobox"]'))
+            .find(el => /separate tags|tags?|etichett/i.test(el.placeholder || ''));
+        if (tagInput) {
+            return tagInput.closest('[data-upload-field]') ||
+                   tagInput.closest('.MuiAutocomplete-root')?.parentElement?.parentElement ||
+                   null;
+        }
+        return null;
+    }
+
     function checkAndMountButtons() {
+        // 1. New MakerWorld upload/edit layout
+        const newTagField = findNewLayoutTagField();
+        if (newTagField) {
+            let actionsBar = newTagField.querySelector('#mw-tags-actions');
+            if (!actionsBar) {
+                actionsBar = document.createElement('div');
+                actionsBar.id = 'mw-tags-actions';
+                newTagField.appendChild(actionsBar);
+            }
+
+            const needRetrieve = !actionsBar.querySelector('#recuperaTags');
+            const needInsert = !actionsBar.querySelector('#inserisciTags');
+            if (!needRetrieve && !needInsert) return;
+
+            const { btnRetrieve, btnInsert } = createButtons(true);
+            if (needInsert) actionsBar.appendChild(btnInsert);
+            if (needRetrieve) actionsBar.appendChild(btnRetrieve);
+            return;
+        }
+
+        // 2. Legacy layout fallback
         const anchorRetrieve = document.querySelector('[class*="tab-anchor"]');
         const anchorInsert = document.querySelector('[class*="modelTags"][class*="js-scroll-tags"]');
 
@@ -455,7 +537,7 @@ body.dark #mw-points-details-toggle {
 
         if (!needRetrieve && !needInsert) return;
 
-        const { btnRetrieve, btnInsert } = createButtons();
+        const { btnRetrieve, btnInsert } = createButtons(false);
 
         if (needRetrieve) {
             anchorRetrieve.appendChild(btnRetrieve);
@@ -616,16 +698,62 @@ function getBuildId() {
     }
 }
 
+function getTagContainer() {
+    return document.querySelector('[data-upload-field="modelBaseInfo.tags"]') ||
+           document.querySelector('[class*="modelTags"], [class*="tab-anchor"]')?.parentElement ||
+           document;
+}
+
+function getCurrentTagTexts() {
+    const newField = document.querySelector('[data-upload-field="modelBaseInfo.tags"]');
+    if (newField) {
+        // New MakerWorld layout: tags are rendered as [draggable="true"] items containing <span> + delete <svg>
+        const draggableChips = Array.from(newField.querySelectorAll('[draggable="true"]'));
+        if (draggableChips.length) {
+            return draggableChips
+                .map(chip => {
+                    const span = chip.querySelector('span');
+                    return (span ? (span.innerText || span.textContent) : (chip.innerText || chip.textContent) || '').trim();
+                })
+                .filter(Boolean);
+        }
+        const muiChips = Array.from(newField.querySelectorAll('[class*="MuiChip-label"], [class*="Chip-label"], .MuiChip-label'));
+        if (muiChips.length) {
+            return muiChips
+                .map(el => (el.innerText || el.textContent || '').trim())
+                .filter(Boolean);
+        }
+        return [];
+    }
+
+    // Legacy layout fallback
+    const container = document.querySelector('[class*="modelTags"], [class*="tab-anchor"]')?.parentElement || document;
+    return Array.from(container.querySelectorAll('[class*="MuiChip-label"], [class*="Chip-label"], .MuiChip-label'))
+        .map(el => (el.innerText || el.textContent || '').trim())
+        .filter(Boolean);
+}
+
+function findNextTagDeleteIcon() {
+    const newField = document.querySelector('[data-upload-field="modelBaseInfo.tags"]');
+    if (newField) {
+        return newField.querySelector('[draggable="true"] svg, .tagItem-deleteIcon, .MuiChip-deleteIcon');
+    }
+    return document.querySelector('.tagItem-deleteIcon, .MuiChip-deleteIcon');
+}
+
 function attachRecuperaTagsListener() {
     const btn = document.getElementById("recuperaTags");
     if (btn && !btn.dataset.listenerAttached) {
         btn.addEventListener("click", function (e) {
             if (e) e.preventDefault();
-            // Resilient chip selection: look for chip labels in the tags container
-            const container = document.querySelector('[class*="modelTags"], [class*="tab-anchor"]')?.parentElement || document;
-            const chips = Array.from(container.querySelectorAll('[class*="MuiChip-label"], [class*="Chip-label"], .MuiChip-label'))
-                .map(el => (el.innerText || el.textContent || '').trim())
-                .filter(Boolean);
+            const chips = getCurrentTagTexts();
+            if (!chips.length) {
+                swal("Info", "No tags found to copy", "info", {
+                    buttons: false,
+                    timer: 1000
+                });
+                return;
+            }
 
             const tagString = chips.join(', ');
             navigator.clipboard.writeText(tagString);
@@ -779,38 +907,51 @@ function attachInserisciTagsListener() {
 
         // Create a small container for top tags under the Insert button (only once)
         try {
+            const actionsBar = btn.closest('#mw-tags-actions');
             if (!document.getElementById('mw-top-tags')) {
                 const topTagsContainer = document.createElement('div');
                 topTagsContainer.id = 'mw-top-tags';
                 topTagsContainer.style.marginTop = '8px';
                 topTagsContainer.style.fontSize = '13px';
                 topTagsContainer.innerHTML = '<div style="font-weight:600;margin-bottom:6px">Top searches</div><div id="mw-top-tags-list" style="display:flex;flex-wrap:wrap;gap:6px"></div>';
-                btn.parentNode.insertBefore(topTagsContainer, btn.nextSibling);
+                if (actionsBar && actionsBar.parentNode) {
+                    actionsBar.parentNode.insertBefore(topTagsContainer, actionsBar.nextSibling);
+                } else {
+                    btn.parentNode.insertBefore(topTagsContainer, btn.nextSibling);
+                }
                 // add a convenient "Remove all tags" button next to Insert tags
                 try {
                     if (!document.getElementById('mw-remove-all-tags')) {
                         const remBtn = document.createElement('button');
                         remBtn.id = 'mw-remove-all-tags';
                         remBtn.type = 'button';
-                        remBtn.className = "MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91";
+                        if (actionsBar) {
+                            remBtn.className = "mw-tag-action-btn mw-tag-action-btn--danger";
+                        } else {
+                            remBtn.className = "MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91";
+                            remBtn.style.cssText = 'background:#e53935;color:#fff;margin-top:50px;margin-bottom:20px;margin-left:20px;';
+                        }
                         remBtn.textContent = 'Remove all tags';
-                        remBtn.style.cssText = 'background:#e53935;color:#fff;margin-top:50px;margin-bottom:20px;margin-left:20px;';
                         remBtn.title = 'Remove all tags currently added';
                         remBtn.addEventListener('click', () => {
                             try {
-                                // More robust approach: repeatedly query for the next delete icon
-                                // and click it until none remain. This handles frameworks that
-                                // re-render DOM nodes after each deletion (so static NodeLists
-                                // often become stale and further clicks do nothing).
+                                // Repeatedly query for the next delete icon and click it until none remain.
+                                // This handles React re-rendering DOM nodes after each deletion.
                                 try {
-                                    const first = document.querySelector('.tagItem-deleteIcon');
+                                    const first = findNextTagDeleteIcon();
                                     if (!first) { try { swal('Info', 'No tags found to remove', 'info', { buttons: false, timer: 800 }); } catch (e) { } return; }
-                                    const intervalMs = 10;
+                                    const intervalMs = 15;
+                                    let attempts = 0;
+                                    const maxAttempts = 100;
                                     const clickNextDynamic = () => {
                                         try {
-                                            const el = document.querySelector('.tagItem-deleteIcon');
+                                            const el = findNextTagDeleteIcon();
                                             if (!el) {
                                                 try { swal('Done', 'All tags removed', 'success', { buttons: false, timer: 800 }); } catch (e) { }
+                                                return;
+                                            }
+                                            if (attempts++ >= maxAttempts) {
+                                                console.warn('Remove all tags reached max attempts');
                                                 return;
                                             }
                                             if (!el.isConnected) { // wait a bit if not attached
@@ -830,8 +971,12 @@ function attachInserisciTagsListener() {
                                 } catch (e) { console.warn('Remove all tags failed', e); }
                             } catch (e) { console.warn('Remove all tags failed', e); }
                         });
-                        // insert the button before the top tags container so it appears next to the Insert button
-                        btn.parentNode.insertBefore(remBtn, topTagsContainer);
+                        if (actionsBar) {
+                            actionsBar.appendChild(remBtn);
+                        } else {
+                            // insert the button before the top tags container so it appears next to the Insert button
+                            btn.parentNode.insertBefore(remBtn, topTagsContainer);
+                        }
                     }
                 } catch (e) { /* ignore */ }
             }
@@ -3059,8 +3204,13 @@ function insertTags(tags) {
             }));
         }
 
-        const tagSection = document.querySelector('[class*="modelTags"], [class*="js-scroll-tags"]');
-        let input = tagSection ? tagSection.querySelector('input.MuiAutocomplete-input, input[class*="Autocomplete-input"]') : null;
+        const tagSection = document.querySelector('[data-upload-field="modelBaseInfo.tags"]') ||
+                           document.querySelector('[class*="modelTags"], [class*="js-scroll-tags"]');
+        let input = tagSection ? tagSection.querySelector('input.MuiAutocomplete-input, input[class*="Autocomplete-input"], input[role="combobox"]') : null;
+        if (!input) {
+            input = Array.from(document.querySelectorAll('input.MuiAutocomplete-input, input[class*="Autocomplete-input"], input[role="combobox"]'))
+                .find(el => /separate tags|\btags?\b|etichett/i.test(el.placeholder || ''));
+        }
         if (!input) {
             const inputs = document.querySelectorAll('input.MuiAutocomplete-input, input[class*="Autocomplete-input"]');
             input = inputs[1] || inputs[0];
