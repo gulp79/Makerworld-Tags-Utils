@@ -63,6 +63,9 @@ manifest.json (MV3)
 - [`TamperMonkeyScript/build_userscript.py`](file:///d:/Develop/Makerworld-Tags-Utils/TamperMonkeyScript/build_userscript.py): Build automation tool that extracts version from `manifest.json`, inlines `mw_injected.css`, wraps tag injection logic, and combines it with `mw_injected.js` to produce the standalone Userscript.
 - [`TamperMonkeyScript/makerworld-tags-utils.user.js`](file:///d:/Develop/Makerworld-Tags-Utils/TamperMonkeyScript/makerworld-tags-utils.user.js): Generated Userscript compatible with Tampermonkey, Violentmonkey, etc.
 
+> [!WARNING]
+> The build script does **not** read `mw_inject.js`: the tag-button mounting logic (selectors, button creation, `MutationObserver`) is duplicated inline in `build_userscript.py`. When `mw_inject.js` mounting logic changes, mirror it manually in the build script — otherwise the extension and the Userscript silently diverge (this already happened during the new upload layout migration).
+
 ---
 
 ## 3. Testing Environment & Browser Automation
@@ -114,9 +117,14 @@ In [`attachProfileCounts()`](file:///d:/Develop/Makerworld-Tags-Utils/mw_injecte
 MakerWorld uses React with dynamic Emotion/MUI hashed classes (e.g., `.mw-css-s01idy`).
 - **NEVER** bind to ephemeral hash classes like `.mw-css-XXXXX`.
 - Use cascading structural queries:
+  - Data attributes first: `[data-upload-field="modelBaseInfo.tags"]` identifies the tags field of the new upload/edit layout.
   - Partial class matching: `[class*="userInfo"]`, `[class*="modelTags"]`.
   - Semantic elements: `main`, `[class*="tab-anchor"]`.
   - Text-based sentinels: Buttons matching `"Get"`, `"Ottieni"`, `"Redeem"`.
+- Tag button mounting has two code paths and both must keep working:
+  - **New upload/edit layout**: buttons are appended to a `#mw-tags-actions` bar created inside the `[data-upload-field="modelBaseInfo.tags"]` container and use the `mw-tag-action-btn` class.
+  - **Legacy layout**: buttons are appended to the `[class*="tab-anchor"]` (retrieve) and `[class*="modelTags"][class*="js-scroll-tags"]` (insert) anchors and clone MUI classes.
+  - If neither container is found on a page that should expose tags, inspect the live DOM instead of guessing; the fields are renamed by MakerWorld without notice.
 
 ### 4.5. Single Page Application (SPA) Lifecycle Handling
 MakerWorld routes internally using `history.pushState` and `history.replaceState`.

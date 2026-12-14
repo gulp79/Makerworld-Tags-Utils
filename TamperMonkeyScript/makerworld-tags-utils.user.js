@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Makerworld Tags Utils
 // @namespace    https://github.com/gulp79/Makerworld-Tags-Utils
-// @version      1.0.7
+// @version      1.0.8
 // @description  Makerworld Tags Utils
 // @author       gulp79
 // @match        https://makerworld.com/*

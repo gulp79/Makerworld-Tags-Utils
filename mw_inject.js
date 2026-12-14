@@ -34,7 +34,55 @@
     }
 
     /**
-     * Mounts the buttons parsed from index.html into the MakerWorld DOM.
+     * Finds the tags field container in MakerWorld's new upload/edit layout.
+     */
+    function findNewLayoutTagField() {
+        const byAttr = document.querySelector('[data-upload-field="modelBaseInfo.tags"]');
+        if (byAttr) return byAttr;
+
+        const tagInput = Array.from(document.querySelectorAll('input.MuiAutocomplete-input, input[role="combobox"]'))
+            .find(el => /separate tags|\btags?\b|etichett/i.test(el.placeholder || ''));
+        if (tagInput) {
+            return tagInput.closest('[data-upload-field]') ||
+                   tagInput.closest('.MuiAutocomplete-root')?.parentElement?.parentElement ||
+                   null;
+        }
+        return null;
+    }
+
+    /**
+     * Creates the Retrieve and Insert tag action buttons.
+     */
+    function createButtons(isNewLayout) {
+        const btnRetrieve = document.createElement('button');
+        btnRetrieve.type = 'button';
+        btnRetrieve.id = 'recuperaTags';
+        if (isNewLayout) {
+            btnRetrieve.className = 'mw-tag-action-btn';
+        } else {
+            btnRetrieve.style.marginLeft = '10px';
+            btnRetrieve.style.marginTop = '50px';
+            btnRetrieve.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-xqcik0';
+        }
+        btnRetrieve.textContent = 'Retrieve tags';
+
+        const btnInsert = document.createElement('button');
+        btnInsert.type = 'button';
+        btnInsert.id = 'inserisciTags';
+        if (isNewLayout) {
+            btnInsert.className = 'mw-tag-action-btn';
+        } else {
+            btnInsert.style.marginTop = '50px';
+            btnInsert.style.marginBottom = '20px';
+            btnInsert.className = 'MuiButtonBase-root MuiButton-root MuiButton-contained MuiButton-containedPrimary MuiButton-sizeMedium MuiButton-containedSizeMedium MuiButton-colorPrimary mw-css-1aawt91';
+        }
+        btnInsert.textContent = 'Insert tags';
+
+        return { btnRetrieve, btnInsert };
+    }
+
+    /**
+     * Mounts the buttons parsed from index.html into the legacy MakerWorld DOM.
      */
     function mountButtonsFromHtml(html) {
         const tempDiv = document.createElement('div');
@@ -63,7 +111,27 @@
         // 1. Ensure scripts are injected in the main world as early as possible
         injectScriptsIntoPage();
 
-        // 2. Check if tag action buttons are needed on the current view
+        // 2. New MakerWorld upload/edit layout
+        const newTagField = findNewLayoutTagField();
+        if (newTagField) {
+            let actionsBar = newTagField.querySelector('#mw-tags-actions');
+            if (!actionsBar) {
+                actionsBar = document.createElement('div');
+                actionsBar.id = 'mw-tags-actions';
+                newTagField.appendChild(actionsBar);
+            }
+
+            const needRetrieve = !actionsBar.querySelector('#recuperaTags');
+            const needInsert = !actionsBar.querySelector('#inserisciTags');
+            if (!needRetrieve && !needInsert) return;
+
+            const { btnRetrieve, btnInsert } = createButtons(true);
+            if (needInsert) actionsBar.appendChild(btnInsert);
+            if (needRetrieve) actionsBar.appendChild(btnRetrieve);
+            return;
+        }
+
+        // 3. Legacy layout fallback
         const anchorRetrieve = document.querySelector('[class*="tab-anchor"]');
         const anchorInsert = document.querySelector('[class*="modelTags"][class*="js-scroll-tags"]');
 

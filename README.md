@@ -11,7 +11,7 @@
 
 ### 🏷️ Tag Management
 
-- **Retrieve Tags**: Copy existing model tags to your clipboard in a single click (as a JSON array).
+- **Retrieve Tags**: Copy existing model tags to your clipboard in a single click (as a clean, comma-separated list).
 - **Batch Tag Insertion**: Rapidly insert tags into model upload or edit forms.
 - **Top Tags Suggestions**: Fetch and suggest top trending tags directly from the MakerWorld Creator Center.
 - **Occurrence Threshold Filtering**: Filter trending search suggestions by setting a minimum occurrence count.
