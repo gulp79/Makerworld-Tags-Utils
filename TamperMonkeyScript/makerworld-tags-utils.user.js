@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         Makerworld Tags Utils
 // @namespace    https://github.com/gulp79/Makerworld-Tags-Utils
-// @version      1.0.6
+// @version      1.0.7
 // @description  Makerworld Tags Utils
 // @author       gulp79
 // @match        https://makerworld.com/*
 // @icon         https://makerworld.com/favicon.ico
 // @homepageURL  https://github.com/gulp79/Makerworld-Tags-Utils
 // @supportURL   https://github.com/gulp79/Makerworld-Tags-Utils/issues
-// @updateURL    https://raw.githubusercontent.com/gulp79/Makerworld-Tags-Utils/main/TamperMonkeyScript/makerworld-tags-utils.user.js
-// @downloadURL  https://raw.githubusercontent.com/gulp79/Makerworld-Tags-Utils/main/TamperMonkeyScript/makerworld-tags-utils.user.js
+// @updateURL    https://cdn.jsdelivr.net/gh/gulp79/Makerworld-Tags-Utils@main/TamperMonkeyScript/makerworld-tags-utils.user.js
+// @downloadURL  https://cdn.jsdelivr.net/gh/gulp79/Makerworld-Tags-Utils@main/TamperMonkeyScript/makerworld-tags-utils.user.js
 // @require      https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js
 // @require      https://cdn.jsdelivr.net/npm/sweetalert@2.1.2/dist/sweetalert.min.js
 // @grant        none
